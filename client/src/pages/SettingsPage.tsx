@@ -4,6 +4,7 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  Database,
   FileText,
   KeyRound,
   ListChecks,
@@ -85,15 +86,28 @@ export function SettingsPage() {
     text: string;
   } | null>(null);
 
+  // Sample / Demo Data state
+  const [demoStatus, setDemoStatus] = useState<{
+    hasDemoData: boolean;
+    counts: { invoices: number; products: number; purchases: number; expenses: number };
+  } | null>(null);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [confirmClearDemo, setConfirmClearDemo] = useState(false);
+
   const loadSettingsData = useCallback(async () => {
     setLoading(true);
     try {
-      const [settingsRes, dropdownRes] = await Promise.all([
+      const [settingsRes, dropdownRes, demoRes] = await Promise.all([
         apiRequest<{ settings: ShopSettings }>('/settings'),
         apiRequest<DropdownCatalog>('/settings/dropdowns'),
+        apiRequest<{
+          hasDemoData: boolean;
+          counts: { invoices: number; products: number; purchases: number; expenses: number };
+        }>('/settings/demo-data/status'),
       ]);
       setSettings(settingsRes.settings);
       setDropdowns(dropdownRes);
+      setDemoStatus(demoRes);
     } catch (err) {
       setStatusMessage({
         type: 'error',
@@ -297,6 +311,53 @@ export function SettingsPage() {
         type: 'error',
         text: err instanceof ApiError ? err.message : 'Failed to update password.',
       });
+    }
+  }
+
+  async function handleLoadDemoData() {
+    setDemoBusy(true);
+    setStatusMessage(null);
+    try {
+      const res = await apiRequest<{ message: string }>('/settings/demo-data/load', {
+        method: 'POST',
+      });
+      setStatusMessage({ type: 'success', text: res.message });
+      const updatedDemo = await apiRequest<{
+        hasDemoData: boolean;
+        counts: { invoices: number; products: number; purchases: number; expenses: number };
+      }>('/settings/demo-data/status');
+      setDemoStatus(updatedDemo);
+    } catch (err) {
+      setStatusMessage({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'Failed to load sample data.',
+      });
+    } finally {
+      setDemoBusy(false);
+    }
+  }
+
+  async function handleClearDemoData() {
+    setDemoBusy(true);
+    setStatusMessage(null);
+    try {
+      const res = await apiRequest<{ message: string }>('/settings/demo-data/clear', {
+        method: 'DELETE',
+      });
+      setConfirmClearDemo(false);
+      setStatusMessage({ type: 'success', text: res.message });
+      const updatedDemo = await apiRequest<{
+        hasDemoData: boolean;
+        counts: { invoices: number; products: number; purchases: number; expenses: number };
+      }>('/settings/demo-data/status');
+      setDemoStatus(updatedDemo);
+    } catch (err) {
+      setStatusMessage({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'Failed to delete sample data.',
+      });
+    } finally {
+      setDemoBusy(false);
     }
   }
 
@@ -1012,6 +1073,64 @@ export function SettingsPage() {
           </div>
         </form>
       </section>
+
+      {/* 6. Sample / Demo Data Manager (3 Months) */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-2.5">
+            <Database className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">
+                Sample / Practice Data (3 Months)
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5 max-w-xl">
+                Load 3 months of realistic bills, products (with low-stock alerts), purchases, and expenses so you can explore every chart and report. Delete sample data anytime without touching your real shop records or settings.
+              </p>
+              {demoStatus?.hasDemoData && (
+                <p className="text-xs font-semibold text-amber-800 mt-2">
+                  Currently Loaded: {demoStatus.counts.invoices} sample bills ·{' '}
+                  {demoStatus.counts.products} sample products ·{' '}
+                  {demoStatus.counts.purchases} sample purchases ·{' '}
+                  {demoStatus.counts.expenses} sample expenses
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {!demoStatus?.hasDemoData ? (
+              <button
+                type="button"
+                disabled={demoBusy}
+                onClick={() => void handleLoadDemoData()}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+              >
+                {demoBusy ? 'Loading...' : 'Load 3-Month Sample Data'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={demoBusy}
+                onClick={() => setConfirmClearDemo(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {demoBusy ? 'Deleting...' : 'Delete Sample Data'}
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <ConfirmDialog
+        open={confirmClearDemo}
+        title="Delete All 3-Month Sample Data"
+        message="This will remove all sample bills, products, purchases, expenses, and sample customers so you can start fresh with your real shop data. Your shop settings, logo, custom dropdowns, and any real records you entered will remain safe."
+        confirmLabel="Yes, Delete Sample Data"
+        busy={demoBusy}
+        onCancel={() => setConfirmClearDemo(false)}
+        onConfirm={() => void handleClearDemoData()}
+      />
 
       <ConfirmDialog
         open={confirmDeleteOption !== null}

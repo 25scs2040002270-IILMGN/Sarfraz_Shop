@@ -3,14 +3,17 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   Calendar,
+  Database,
   FileText,
   IndianRupee,
   Package,
   RefreshCw,
+  Trash2,
   TrendingUp,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { formatINR, formatNumber } from '../lib/format';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { StatCard } from '../components/common/StatCard';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { SalesAnalyticsChart } from '../components/dashboard/SalesAnalyticsChart';
@@ -39,6 +42,12 @@ export function DashboardPage() {
   const [data, setData] = useState<DashboardOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [demoStatus, setDemoStatus] = useState<{
+    hasDemoData: boolean;
+    counts: { invoices: number; products: number; purchases: number; expenses: number };
+  } | null>(null);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [confirmClearDemo, setConfirmClearDemo] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -52,16 +61,50 @@ export function DashboardPage() {
         params.set('startDate', startDate);
         params.set('endDate', endDate);
       }
-      const res = await apiRequest<DashboardOverviewResponse>(
-        `/dashboard/overview?${params.toString()}`
-      );
+      const [res, demoRes] = await Promise.all([
+        apiRequest<DashboardOverviewResponse>(
+          `/dashboard/overview?${params.toString()}`
+        ),
+        apiRequest<{
+          hasDemoData: boolean;
+          counts: { invoices: number; products: number; purchases: number; expenses: number };
+        }>('/settings/demo-data/status').catch(() => null),
+      ]);
       setData(res);
+      if (demoRes) setDemoStatus(demoRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard data.');
     } finally {
       setLoading(false);
     }
   }, [range, salesGranularity, startDate, endDate]);
+
+  async function handleLoadDemo() {
+    setDemoBusy(true);
+    setError(null);
+    try {
+      await apiRequest('/settings/demo-data/load', { method: 'POST' });
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load sample data.');
+    } finally {
+      setDemoBusy(false);
+    }
+  }
+
+  async function handleClearDemo() {
+    setDemoBusy(true);
+    setError(null);
+    try {
+      await apiRequest('/settings/demo-data/clear', { method: 'DELETE' });
+      setConfirmClearDemo(false);
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete sample data.');
+    } finally {
+      setDemoBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (range === 'custom' && (!startDate || !endDate)) {
@@ -141,6 +184,50 @@ export function DashboardPage() {
         <LoadingSpinner label="Loading shop analytics..." />
       ) : data ? (
         <>
+          {demoStatus?.hasDemoData && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-900">
+              <div className="flex items-start sm:items-center gap-2.5">
+                <Database className="h-5 w-5 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+                <div>
+                  <span className="font-bold">3-Month Sample Data Active:</span>{' '}
+                  {demoStatus.counts.invoices} bills, {demoStatus.counts.products} products,{' '}
+                  {demoStatus.counts.purchases} purchases, {demoStatus.counts.expenses} expenses.
+                  Explore everything freely, then delete sample data anytime to start fresh.
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={demoBusy}
+                onClick={() => setConfirmClearDemo(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 shrink-0 self-start sm:self-auto"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete Sample Data
+              </button>
+            </div>
+          )}
+
+          {!demoStatus?.hasDemoData &&
+            data.summary.totalBillsGenerated === 0 &&
+            data.summary.totalInventoryItems === 0 && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs sm:text-sm text-blue-900">
+                <div className="flex items-start sm:items-center gap-2.5">
+                  <Database className="h-5 w-5 text-blue-700 shrink-0 mt-0.5 sm:mt-0" />
+                  <div>
+                    <span className="font-bold">New Shop — No Records Yet:</span> Want to see how all charts, bills, low-stock alerts, and reports work? Load 3 months of sample data (you can delete it in one click later).
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={demoBusy}
+                  onClick={() => void handleLoadDemo()}
+                  className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 shrink-0 self-start sm:self-auto disabled:opacity-60"
+                >
+                  {demoBusy ? 'Loading...' : 'Load 3-Month Sample Data'}
+                </button>
+              </div>
+            )}
+
           {data.summary.lowStockItems > 0 && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs sm:text-sm text-rose-900">
               <div className="flex items-start sm:items-center gap-2.5">
@@ -227,6 +314,16 @@ export function DashboardPage() {
           <ServiceAnalyticsChart data={data.serviceAnalytics} />
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmClearDemo}
+        title="Delete All 3-Month Sample Data"
+        message="This removes all sample bills, sample inventory products, sample purchases, sample expenses, and sample customers so you can start entering your real shop records. Any real records you created yourself and your shop settings will remain safe."
+        confirmLabel="Yes, Delete Sample Data"
+        busy={demoBusy}
+        onCancel={() => setConfirmClearDemo(false)}
+        onConfirm={() => void handleClearDemo()}
+      />
     </div>
   );
 }
