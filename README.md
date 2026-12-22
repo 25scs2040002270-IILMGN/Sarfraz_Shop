@@ -96,8 +96,8 @@ DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DB_NAME?sslmode=require" OWNE
 
 ### 2. Backend on Render
 1. Push this repository to GitHub/GitLab (do **not** commit `.env`).
-2. Create a new **Web Service** on Render using root directory `server` (or import `render.yaml`).
-   - **Build Command**: `npm install && npm run build`
+2. Create a new **Web Service** on Render using root directory `server` (or deploy both the PostgreSQL database and Web Service together via **New + → Blueprint** using `render.yaml`).
+   - **Build Command**: `npm install --include=dev && npm run build`
    - **Start Command**: `npm run start`
    - **Health Check Path**: `/api/health`
 3. Configure Environment Variables on Render:

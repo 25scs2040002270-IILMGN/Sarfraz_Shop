@@ -1,10 +1,16 @@
+databases:
+  - name: sarfraz-tyres-db
+    databaseName: sarfraz_tyres
+    user: sarfraz_tyres_user
+    plan: free
+
 services:
   - type: web
     name: sarfraz-tyres-api
     runtime: node
     rootDir: server
     plan: free
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm run start
     healthCheckPath: /api/health
     envVars:
@@ -21,7 +27,9 @@ services:
       - key: COOKIE_SAME_SITE
         value: none
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: sarfraz-tyres-db
+          property: connectionString
       - key: CLIENT_URL
         sync: false
       - key: CORS_ORIGINS
@@ -33,6 +41,6 @@ services:
       - key: OWNER_USERNAME
         value: owner
       - key: OWNER_EMAIL
-        sync: false
+        value: owner@sarfraztyres.local
       - key: OWNER_PASSWORD
         sync: false
