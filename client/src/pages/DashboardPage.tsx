@@ -1,0 +1,232 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlertTriangle,
+  Calendar,
+  FileText,
+  IndianRupee,
+  Package,
+  RefreshCw,
+  TrendingUp,
+} from 'lucide-react';
+import { apiRequest } from '../lib/api';
+import { formatINR, formatNumber } from '../lib/format';
+import { StatCard } from '../components/common/StatCard';
+import { LoadingSpinner } from '../components/common/LoadingSpinner';
+import { SalesAnalyticsChart } from '../components/dashboard/SalesAnalyticsChart';
+import { FinancialAnalyticsChart } from '../components/dashboard/FinancialAnalyticsChart';
+import { InventoryAnalyticsCharts } from '../components/dashboard/InventoryAnalyticsCharts';
+import { ServiceAnalyticsChart } from '../components/dashboard/ServiceAnalyticsChart';
+import type {
+  DashboardOverviewResponse,
+  DateRangePreset,
+  SalesGranularity,
+} from '../types';
+
+const rangePresets: Array<{ value: DateRangePreset; label: string }> = [
+  { value: 'today', label: 'Today' },
+  { value: '7d', label: 'Last 7 Days' },
+  { value: 'month', label: 'This Month' },
+  { value: 'year', label: 'This Year' },
+  { value: 'custom', label: 'Custom' },
+];
+
+export function DashboardPage() {
+  const [range, setRange] = useState<DateRangePreset>('month');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [salesGranularity, setSalesGranularity] = useState<SalesGranularity>('daily');
+  const [data, setData] = useState<DashboardOverviewResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({
+        range,
+        salesGranularity,
+      });
+      if (range === 'custom' && startDate && endDate) {
+        params.set('startDate', startDate);
+        params.set('endDate', endDate);
+      }
+      const res = await apiRequest<DashboardOverviewResponse>(
+        `/dashboard/overview?${params.toString()}`
+      );
+      setData(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load dashboard data.');
+    } finally {
+      setLoading(false);
+    }
+  }, [range, salesGranularity, startDate, endDate]);
+
+  useEffect(() => {
+    if (range === 'custom' && (!startDate || !endDate)) {
+      return;
+    }
+    void loadDashboard();
+  }, [loadDashboard, range, startDate, endDate]);
+
+  return (
+    <div className="space-y-6">
+      {/* Header & Date Filters */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Shop Dashboard</h2>
+          <p className="text-sm text-slate-500">
+            Live overview calculated from PostgreSQL business records
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
+            {rangePresets.map((preset) => (
+              <button
+                key={preset.value}
+                type="button"
+                onClick={() => setRange(preset.value)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  range === preset.value
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          {range === 'custom' && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm">
+              <Calendar className="h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="text-xs text-slate-700 focus:outline-none"
+                aria-label="Start date"
+              />
+              <span className="text-xs text-slate-400">to</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="text-xs text-slate-700 focus:outline-none"
+                aria-label="End date"
+              />
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void loadDashboard()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 shadow-sm"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
+
+      {loading && !data ? (
+        <LoadingSpinner label="Loading shop analytics..." />
+      ) : data ? (
+        <>
+          {data.summary.lowStockItems > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs sm:text-sm text-rose-900">
+              <div className="flex items-start sm:items-center gap-2.5">
+                <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5 sm:mt-0" />
+                <div>
+                  <span className="font-bold">LOW STOCK ALERT:</span>{' '}
+                  {data.summary.lowStockItems} item
+                  {data.summary.lowStockItems === 1 ? '' : 's'} at or below minimum
+                  threshold (
+                  {data.inventoryAnalytics.lowStockProducts
+                    .slice(0, 3)
+                    .map((p) => `${p.name}: ${formatNumber(p.quantityOnHand)}/${p.threshold}`)
+                    .join(', ')}
+                  {data.inventoryAnalytics.lowStockProducts.length > 3 ? ', ...' : ''}).
+                </div>
+              </div>
+              <Link
+                to="/inventory"
+                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 shrink-0 self-start sm:self-auto"
+              >
+                Update Stock
+              </Link>
+            </div>
+          )}
+
+          {/* 6 KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            <StatCard
+              title="Today's Sales"
+              value={formatINR(data.summary.todaysSales)}
+              subtitle="Invoices dated today"
+              icon={IndianRupee}
+              tone="amber"
+            />
+            <StatCard
+              title="Monthly Sales"
+              value={formatINR(data.summary.monthlySales)}
+              subtitle="Current calendar month"
+              icon={TrendingUp}
+              tone="blue"
+            />
+            <StatCard
+              title="Total Inventory Items"
+              value={formatNumber(data.summary.totalInventoryItems)}
+              subtitle={`${formatNumber(data.summary.totalStockUnits)} total units (manual stock)`}
+              icon={Package}
+              tone="default"
+            />
+            <StatCard
+              title="Low Stock Items"
+              value={formatNumber(data.summary.lowStockItems)}
+              subtitle="At or below configured threshold"
+              icon={AlertTriangle}
+              tone={data.summary.lowStockItems > 0 ? 'rose' : 'emerald'}
+            />
+            <StatCard
+              title="Total Bills Generated"
+              value={formatNumber(data.summary.totalBillsGenerated)}
+              subtitle="All recorded invoices / cash memos"
+              icon={FileText}
+              tone="default"
+            />
+            <StatCard
+              title="Estimated Monthly Profit"
+              value={formatINR(data.summary.estimatedMonthlyProfit)}
+              subtitle={`COGS: ${formatINR(data.summary.monthlyCogs)} · Expenses: ${formatINR(data.summary.monthlyExpenses)}`}
+              icon={IndianRupee}
+              tone={data.summary.estimatedMonthlyProfit >= 0 ? 'emerald' : 'rose'}
+            />
+          </div>
+
+          {/* Graphical Analytics Sections */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <SalesAnalyticsChart
+              data={data.salesAnalytics}
+              granularity={salesGranularity}
+              onGranularityChange={setSalesGranularity}
+            />
+            <FinancialAnalyticsChart data={data.financialAnalytics} />
+          </div>
+
+          <InventoryAnalyticsCharts data={data.inventoryAnalytics} />
+
+          <ServiceAnalyticsChart data={data.serviceAnalytics} />
+        </>
+      ) : null}
+    </div>
+  );
+}
