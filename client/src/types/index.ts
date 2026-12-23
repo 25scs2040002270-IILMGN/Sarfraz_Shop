@@ -124,6 +124,9 @@ export interface PurchaseRecord {
 export interface InvoiceSummaryRecord {
   id: number;
   invoiceNumber: string;
+  recordType: 'receipt' | 'bill';
+  receiptIssuedAt: string | null;
+  billedAt: string | null;
   customerName: string;
   customerPhone: string;
   vehicleNumber: string;
@@ -167,6 +170,9 @@ export interface InvoiceLineItem {
 export interface FullInvoiceRecord {
   id: number;
   invoiceNumber: string;
+  recordType: 'receipt' | 'bill';
+  receiptIssuedAt: string | null;
+  billedAt: string | null;
   customerId: number | null;
   customerName: string;
   customerPhone: string;
@@ -245,6 +251,7 @@ export interface DashboardOverviewResponse {
     totalStockUnits: number;
     lowStockItems: number;
     totalBillsGenerated: number;
+    pendingReceiptsCount?: number;
     estimatedMonthlyProfit: number;
     monthlyCogs: number;
     monthlyPurchases: number;

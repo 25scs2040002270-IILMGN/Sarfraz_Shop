@@ -120,7 +120,7 @@ async function generateReportData(
          COALESCE(SUM(total_amount), 0) AS total_sales,
          COALESCE(SUM(amount_paid), 0) AS amount_paid
        FROM invoices
-       WHERE invoice_date BETWEEN $1::date AND $2::date
+       WHERE record_type = 'bill' AND invoice_date BETWEEN $1::date AND $2::date
        GROUP BY DATE_TRUNC('${bucket}', invoice_date)
        ORDER BY DATE_TRUNC('${bucket}', invoice_date) DESC`,
       [startDate, endDate]
@@ -325,7 +325,7 @@ async function generateReportData(
                 COALESCE(SUM(discount_amount), 0) AS discount,
                 COALESCE(SUM(total_amount), 0) AS total_revenue
          FROM invoices
-         WHERE invoice_date BETWEEN $1::date AND $2::date`,
+         WHERE record_type = 'bill' AND invoice_date BETWEEN $1::date AND $2::date`,
         [startDate, endDate]
       ),
       query<{
@@ -349,7 +349,7 @@ async function generateReportData(
          FROM invoice_items ii
          INNER JOIN invoices inv ON inv.id = ii.invoice_id
          LEFT JOIN products p ON p.id = ii.product_id
-         WHERE inv.invoice_date BETWEEN $1::date AND $2::date`,
+         WHERE inv.record_type = 'bill' AND inv.invoice_date BETWEEN $1::date AND $2::date`,
         [startDate, endDate]
       ),
       query<{ total: string }>(
@@ -426,7 +426,7 @@ async function generateReportData(
             customer_name, customer_phone, vehicle_number,
             total_amount, amount_paid, payment_status
      FROM invoices
-     WHERE invoice_date BETWEEN $1::date AND $2::date
+     WHERE record_type = 'bill' AND invoice_date BETWEEN $1::date AND $2::date
      ORDER BY invoice_date DESC, id DESC`,
     [startDate, endDate]
   );

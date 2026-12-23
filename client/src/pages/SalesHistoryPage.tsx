@@ -17,6 +17,7 @@ export function SalesHistoryPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [status, setStatus] = useState('');
+  const [docFilter, setDocFilter] = useState('');
 
   const [selectedInvoice, setSelectedInvoice] = useState<FullInvoiceRecord | null>(null);
 
@@ -27,8 +28,8 @@ export function SalesHistoryPage() {
       if (q.trim()) params.set('q', q.trim());
       if (dateFrom) params.set('dateFrom', dateFrom);
       if (dateTo) params.set('dateTo', dateTo);
-      if (status) params.set('paymentStatus', status);
       if (status) params.set('status', status);
+      if (docFilter) params.set('recordType', docFilter);
 
       const res = await apiRequest<{ items: InvoiceSummaryRecord[] }>(
         `/invoices?${params.toString()}`
@@ -39,7 +40,7 @@ export function SalesHistoryPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, dateFrom, dateTo, status]);
+  }, [q, dateFrom, dateTo, status, docFilter]);
 
   useEffect(() => {
     void loadSales();
@@ -68,7 +69,7 @@ export function SalesHistoryPage() {
       </div>
 
       {/* Filters */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <div className="lg:col-span-2 relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <input
@@ -100,6 +101,18 @@ export function SalesHistoryPage() {
           />
         </div>
 
+        <div>
+          <select
+            value={docFilter}
+            onChange={(e) => setDocFilter(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-700 focus:border-amber-500 focus:outline-none"
+          >
+            <option value="">All (Bills &amp; Receipts)</option>
+            <option value="bill">Final Bills Only</option>
+            <option value="receipt">Service Receipts Only</option>
+          </select>
+        </div>
+
         <div className="flex gap-2">
           <select
             value={status}
@@ -111,7 +124,7 @@ export function SalesHistoryPage() {
             <option value="partial">Partial</option>
             <option value="unpaid">Unpaid</option>
           </select>
-          {(q || dateFrom || dateTo || status) && (
+          {(q || dateFrom || dateTo || status || docFilter) && (
             <button
               type="button"
               onClick={() => {
@@ -119,6 +132,7 @@ export function SalesHistoryPage() {
                 setDateFrom('');
                 setDateTo('');
                 setStatus('');
+                setDocFilter('');
               }}
               className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
             >
@@ -172,9 +186,21 @@ export function SalesHistoryPage() {
                 {items.map((inv) => (
                   <tr key={inv.id} className="hover:bg-slate-50/70">
                     <td className="py-3 pr-4 font-semibold text-slate-900">
-                      {inv.invoiceNumber}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span>{inv.invoiceNumber}</span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                            inv.recordType === 'receipt'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {inv.recordType === 'receipt' ? 'Receipt' : 'Bill'}
+                        </span>
+                      </div>
                       <span className="block text-[11px] font-normal text-slate-400">
                         {inv.itemCount} item{inv.itemCount === 1 ? '' : 's'}
+                        {inv.deliveryDate ? ` · Del: ${formatDisplayDate(inv.deliveryDate)}` : ''}
                       </span>
                     </td>
                     <td className="py-3 pr-4">

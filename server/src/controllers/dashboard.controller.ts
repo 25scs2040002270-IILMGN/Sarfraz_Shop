@@ -135,15 +135,17 @@ export async function getDashboardOverview(
         todays_sales: string;
         monthly_sales: string;
         total_bills_generated: string;
+        pending_receipts_count: string;
         range_sales: string;
         range_bills: string;
       }>(
         `SELECT
-           COALESCE(SUM(CASE WHEN invoice_date = CURRENT_DATE THEN total_amount ELSE 0 END), 0) AS todays_sales,
-           COALESCE(SUM(CASE WHEN DATE_TRUNC('month', invoice_date) = DATE_TRUNC('month', CURRENT_DATE) THEN total_amount ELSE 0 END), 0) AS monthly_sales,
-           COUNT(*) AS total_bills_generated,
-           COALESCE(SUM(CASE WHEN invoice_date BETWEEN $1::date AND $2::date THEN total_amount ELSE 0 END), 0) AS range_sales,
-           COUNT(*) FILTER (WHERE invoice_date BETWEEN $1::date AND $2::date) AS range_bills
+           COALESCE(SUM(CASE WHEN record_type = 'bill' AND invoice_date = CURRENT_DATE THEN total_amount ELSE 0 END), 0) AS todays_sales,
+           COALESCE(SUM(CASE WHEN record_type = 'bill' AND DATE_TRUNC('month', invoice_date) = DATE_TRUNC('month', CURRENT_DATE) THEN total_amount ELSE 0 END), 0) AS monthly_sales,
+           COUNT(*) FILTER (WHERE record_type = 'bill') AS total_bills_generated,
+           COUNT(*) FILTER (WHERE record_type = 'receipt') AS pending_receipts_count,
+           COALESCE(SUM(CASE WHEN record_type = 'bill' AND invoice_date BETWEEN $1::date AND $2::date THEN total_amount ELSE 0 END), 0) AS range_sales,
+           COUNT(*) FILTER (WHERE record_type = 'bill' AND invoice_date BETWEEN $1::date AND $2::date) AS range_bills
          FROM invoices`,
         [startDate, endDate]
       ),
@@ -152,7 +154,7 @@ export async function getDashboardOverview(
            COALESCE(SUM(total_amount), 0) AS prev_sales,
            COUNT(*) AS prev_bills
          FROM invoices
-         WHERE invoice_date BETWEEN $1::date AND $2::date`,
+         WHERE record_type = 'bill' AND invoice_date BETWEEN $1::date AND $2::date`,
         [prevStartDate, prevEndDate]
       ),
       query<{
@@ -193,7 +195,7 @@ export async function getDashboardOverview(
          FROM invoice_items ii
          INNER JOIN invoices inv ON inv.id = ii.invoice_id
          LEFT JOIN products p ON p.id = ii.product_id
-         WHERE DATE_TRUNC('month', inv.invoice_date) = DATE_TRUNC('month', CURRENT_DATE)`
+         WHERE inv.record_type = 'bill' AND DATE_TRUNC('month', inv.invoice_date) = DATE_TRUNC('month', CURRENT_DATE)`
       ),
       query<{ total: string }>(
         `SELECT COALESCE(SUM(total_amount), 0) AS total
@@ -224,7 +226,7 @@ export async function getDashboardOverview(
          FROM invoice_items ii
          INNER JOIN invoices inv ON inv.id = ii.invoice_id
          LEFT JOIN products p ON p.id = ii.product_id
-         WHERE inv.invoice_date BETWEEN $1::date AND $2::date`,
+         WHERE inv.record_type = 'bill' AND inv.invoice_date BETWEEN $1::date AND $2::date`,
         [startDate, endDate]
       ),
     ]);
@@ -292,7 +294,7 @@ export async function getDashboardOverview(
          COALESCE(SUM(total_amount), 0) AS sales,
          COUNT(*) AS bills
        FROM invoices
-       WHERE invoice_date BETWEEN $1::date AND $2::date
+       WHERE record_type = 'bill' AND invoice_date BETWEEN $1::date AND $2::date
        GROUP BY ${bucketExpr}
        ORDER BY ${bucketExpr} ASC`,
       [startDate, endDate]
@@ -314,7 +316,7 @@ export async function getDashboardOverview(
       `WITH rev AS (
          SELECT DATE_TRUNC('${finBucket}', invoice_date) AS period, SUM(total_amount) AS amount
          FROM invoices
-         WHERE invoice_date BETWEEN $1::date AND $2::date
+         WHERE record_type = 'bill' AND invoice_date BETWEEN $1::date AND $2::date
          GROUP BY 1
        ),
        cogs_cte AS (
@@ -329,7 +331,7 @@ export async function getDashboardOverview(
          FROM invoice_items ii
          INNER JOIN invoices inv ON inv.id = ii.invoice_id
          LEFT JOIN products p ON p.id = ii.product_id
-         WHERE inv.invoice_date BETWEEN $1::date AND $2::date
+         WHERE inv.record_type = 'bill' AND inv.invoice_date BETWEEN $1::date AND $2::date
          GROUP BY 1
        ),
        pur AS (
@@ -455,7 +457,7 @@ export async function getDashboardOverview(
            COALESCE(SUM(ii.quantity), 0) AS total_quantity
          FROM invoice_items ii
          INNER JOIN invoices inv ON inv.id = ii.invoice_id
-         WHERE inv.invoice_date BETWEEN $1::date AND $2::date
+         WHERE inv.record_type = 'bill' AND inv.invoice_date BETWEEN $1::date AND $2::date
          GROUP BY ii.service_category`,
         [startDate, endDate]
       ),
@@ -467,7 +469,7 @@ export async function getDashboardOverview(
          FROM invoice_items ii
          INNER JOIN invoices inv ON inv.id = ii.invoice_id
          LEFT JOIN job_service_types jst ON jst.id = ii.job_service_type_id
-         WHERE inv.invoice_date BETWEEN $1::date AND $2::date
+         WHERE inv.record_type = 'bill' AND inv.invoice_date BETWEEN $1::date AND $2::date
            AND (LOWER(ii.description) LIKE '%puncture%' OR LOWER(COALESCE(jst.name, '')) LIKE '%puncture%')`,
         [startDate, endDate]
       ),
@@ -521,6 +523,7 @@ export async function getDashboardOverview(
         totalStockUnits: Number(invRow?.total_stock_units ?? 0),
         lowStockItems: Number(invRow?.low_stock_items ?? 0),
         totalBillsGenerated: Number(salesRow?.total_bills_generated ?? 0),
+        pendingReceiptsCount: Number(salesRow?.pending_receipts_count ?? 0),
         estimatedMonthlyProfit,
         monthlyCogs,
         monthlyPurchases,

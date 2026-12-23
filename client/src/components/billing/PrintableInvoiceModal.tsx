@@ -27,6 +27,7 @@ export function PrintableInvoiceModal({
   onEditRequested,
 }: PrintableInvoiceModalProps) {
   const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [showConvertForm, setShowConvertForm] = useState(false);
   const [showAuditLog, setShowAuditLog] = useState(false);
   const [payAmount, setPayAmount] = useState(String(invoice.balanceDue || ''));
   const [payMethod, setPayMethod] = useState<
@@ -34,9 +35,16 @@ export function PrintableInvoiceModal({
   >('cash');
   const [payRef, setPayRef] = useState('');
   const [payNotes, setPayNotes] = useState('');
+  const [convertPayAmount, setConvertPayAmount] = useState(String(invoice.balanceDue || 0));
+  const [convertPayMethod, setConvertPayMethod] = useState<
+    'cash' | 'upi' | 'card' | 'bank_transfer' | 'other'
+  >('cash');
+  const [convertPayRef, setConvertPayRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const isReceipt = invoice.recordType === 'receipt';
 
   const sharePath = apiUrl(`/public/invoices/${invoice.shareToken}/pdf`);
   const sharePdfUrl = sharePath.startsWith('http')
@@ -56,14 +64,22 @@ export function PrintableInvoiceModal({
       `*${invoice.shop.shopName}*`,
       invoice.shop.shopAddress,
       '',
-      `Bill No: *${invoice.invoiceNumber}*`,
-      `Date: ${invoice.invoiceDate}`,
+      isReceipt
+        ? `Service Receipt ID: *${invoice.invoiceNumber}*`
+        : `Bill No: *${invoice.invoiceNumber}*`,
+      isReceipt ? `Drop-Off Date: ${invoice.invoiceDate}` : `Date: ${invoice.invoiceDate}`,
+      invoice.deliveryDate ? `Delivery Date: *${invoice.deliveryDate}*` : '',
       `Customer: ${invoice.customerName}`,
       invoice.vehicleNumber ? `Vehicle: ${invoice.vehicleNumber}` : '',
-      `Total Amount: *${formatINR(invoice.totalAmount)}*`,
-      `Paid: ${formatINR(invoice.amountPaid)}`,
-      invoice.balanceDue > 0 ? `Balance Due: *${formatINR(invoice.balanceDue)}*` : 'Status: PAID',
+      `${isReceipt ? 'Estimated Amount' : 'Total Amount'}: *${formatINR(invoice.totalAmount)}*`,
+      `${isReceipt ? 'Advance Paid' : 'Paid'}: ${formatINR(invoice.amountPaid)}`,
+      invoice.balanceDue > 0
+        ? `${isReceipt ? 'Balance on Delivery' : 'Balance Due'}: *${formatINR(invoice.balanceDue)}*`
+        : 'Status: PAID',
       '',
+      isReceipt
+        ? `Please show this receipt (${invoice.invoiceNumber}) on delivery date to collect your vehicle/tyre & final bill.`
+        : '',
       `View / Download PDF: ${sharePdfUrl}`,
     ].filter(Boolean);
 
@@ -136,11 +152,41 @@ export function PrintableInvoiceModal({
     }
   }
 
-  const headerLabel = invoice.isGstInvoice
-    ? 'TAX INVOICE'
-    : invoice.shop.invoiceTitle.toUpperCase().includes('TAX INVOICE')
-      ? 'CASH MEMO / BILL'
-      : invoice.shop.invoiceTitle;
+  async function handleConvertToBill(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await apiRequest<{ message: string; invoice: FullInvoiceRecord }>(
+        `/invoices/${invoice.id}/convert-to-bill`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            amountPaidNow: Number(convertPayAmount || 0),
+            paymentMethod: convertPayMethod,
+            referenceNo: convertPayRef.trim(),
+          }),
+        }
+      );
+      onInvoiceUpdated(res.invoice);
+      setShowConvertForm(false);
+      setConvertPayRef('');
+      setNotice(res.message);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to convert receipt to bill.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const headerLabel = isReceipt
+    ? 'SERVICE RECEIPT / JOB SLIP'
+    : invoice.isGstInvoice
+      ? 'TAX INVOICE'
+      : invoice.shop.invoiceTitle.toUpperCase().includes('TAX INVOICE')
+        ? 'CASH MEMO / BILL'
+        : invoice.shop.invoiceTitle;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 p-2 sm:p-6">
@@ -181,7 +227,21 @@ export function PrintableInvoiceModal({
               <Copy className="h-3.5 w-3.5" />
               PDF Link
             </button>
-            {invoice.balanceDue > 0 && (
+            {isReceipt && (
+              <button
+                type="button"
+                onClick={() => {
+                  setConvertPayAmount(String(invoice.balanceDue || 0));
+                  setShowConvertForm((v) => !v);
+                  setShowPaymentForm(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Convert to Final Bill
+              </button>
+            )}
+            {invoice.balanceDue > 0 && !isReceipt && (
               <button
                 type="button"
                 onClick={() => {
@@ -200,7 +260,7 @@ export function PrintableInvoiceModal({
                 onClick={() => onEditRequested(invoice)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Edit Bill
+                {isReceipt ? 'Edit Receipt' : 'Edit Bill'}
               </button>
             )}
             <button
@@ -234,6 +294,78 @@ export function PrintableInvoiceModal({
           <div className="no-print mb-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800">
             {error}
           </div>
+        )}
+
+        {/* Convert Receipt to Final Bill Drawer */}
+        {showConvertForm && isReceipt && (
+          <form
+            onSubmit={handleConvertToBill}
+            className="no-print mb-4 rounded-xl border border-blue-200 bg-blue-50/70 p-4 shadow-sm space-y-3"
+          >
+            <div>
+              <h4 className="text-sm font-bold text-blue-950">
+                Convert Service Receipt #{invoice.invoiceNumber} to Final Bill
+              </h4>
+              <p className="text-xs text-blue-800">
+                The Final Bill will keep the exact same Unique ID ({invoice.invoiceNumber}). Collect any remaining delivery balance below or enter 0.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Delivery Payment (Max ₹{invoice.balanceDue})
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={invoice.balanceDue}
+                  step="0.01"
+                  value={convertPayAmount}
+                  onChange={(e) => setConvertPayAmount(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Payment Method
+                </label>
+                <select
+                  value={convertPayMethod}
+                  onChange={(e) =>
+                    setConvertPayMethod(
+                      e.target.value as 'cash' | 'upi' | 'card' | 'bank_transfer' | 'other'
+                    )
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="cash">Cash</option>
+                  <option value="upi">UPI</option>
+                  <option value="card">Card</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Reference (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={convertPayRef}
+                  onChange={(e) => setConvertPayRef(e.target.value)}
+                  placeholder="UPI / Ref"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+              >
+                {busy ? 'Converting...' : 'Confirm & Issue Final Bill'}
+              </button>
+            </div>
+          </form>
         )}
 
         {/* Record Payment Drawer */}
@@ -366,13 +498,18 @@ export function PrintableInvoiceModal({
                 {headerLabel}
               </p>
               <p className="text-base font-bold text-slate-900 mt-1">
-                #{invoice.invoiceNumber}
+                {isReceipt ? 'Receipt ID: ' : 'Bill No: '}#{invoice.invoiceNumber}
               </p>
+              {!isReceipt && invoice.receiptIssuedAt && (
+                <p className="text-[11px] font-medium text-blue-700">
+                  Service Receipt ID: #{invoice.invoiceNumber}
+                </p>
+              )}
               <p className="text-xs text-slate-600 mt-0.5">
-                Bill Date: {formatDisplayDate(invoice.invoiceDate)}
+                {isReceipt ? 'Drop-Off Date' : 'Bill Date'}: {formatDisplayDate(invoice.invoiceDate)}
               </p>
               {invoice.deliveryDate && (
-                <p className="text-xs text-slate-600">
+                <p className="text-xs font-semibold text-amber-800">
                   Delivery Date: {formatDisplayDate(invoice.deliveryDate)}
                 </p>
               )}
@@ -533,15 +670,15 @@ export function PrintableInvoiceModal({
                 </div>
               )}
               <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-bold text-slate-900">
-                <span>Final Amount</span>
+                <span>{isReceipt ? 'Estimated / Total' : 'Final Amount'}</span>
                 <span>{formatINR(invoice.totalAmount)}</span>
               </div>
               <div className="flex justify-between text-emerald-700 font-medium">
-                <span>Amount Paid</span>
+                <span>{isReceipt ? 'Advance Paid' : 'Amount Paid'}</span>
                 <span>{formatINR(invoice.amountPaid)}</span>
               </div>
               <div className="flex justify-between font-bold text-slate-900">
-                <span>Balance Due</span>
+                <span>{isReceipt ? 'Balance on Delivery' : 'Balance Due'}</span>
                 <span className={invoice.balanceDue > 0 ? 'text-rose-700' : ''}>
                   {formatINR(invoice.balanceDue)}
                 </span>
@@ -552,6 +689,11 @@ export function PrintableInvoiceModal({
           {/* Terms & Footer */}
           <div className="mt-8 border-t border-slate-200 pt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-[11px] text-slate-500">
             <div className="max-w-md space-y-1">
+              {isReceipt && (
+                <p className="font-semibold text-amber-800">
+                  Please present this Service Receipt (#{invoice.invoiceNumber}) on the Delivery Date to collect your vehicle/tyre and receive your Final Bill with the same Unique ID.
+                </p>
+              )}
               {invoice.shop.invoiceTerms && <p>{invoice.shop.invoiceTerms}</p>}
               {invoice.shop.invoiceFooterNote && <p>{invoice.shop.invoiceFooterNote}</p>}
             </div>

@@ -2,6 +2,8 @@ import PDFDocument from 'pdfkit';
 
 export interface PdfInvoiceData {
   invoiceNumber: string;
+  recordType: 'receipt' | 'bill';
+  receiptIssuedAt: string | null;
   invoiceDate: string;
   deliveryDate: string | null;
   isGstInvoice: boolean;
@@ -68,11 +70,12 @@ function fmtQty(qty: number): string {
 
 export function buildInvoicePdfBuffer(data: PdfInvoiceData): Promise<Buffer> {
   return new Promise((resolve, reject) => {
+    const isReceipt = data.recordType === 'receipt';
     const doc = new PDFDocument({
       size: 'A4',
       margin: 40,
       info: {
-        Title: `Invoice ${data.invoiceNumber} - ${data.shop.shopName}`,
+        Title: `${isReceipt ? 'Service Receipt' : 'Invoice'} ${data.invoiceNumber} - ${data.shop.shopName}`,
         Author: data.shop.shopName,
       },
     });
@@ -126,40 +129,59 @@ export function buildInvoicePdfBuffer(data: PdfInvoiceData): Promise<Buffer> {
       shopInfoY = doc.y + 2;
     }
 
-    // Right-hand Invoice Header Box
-    const docTitle = data.isGstInvoice
-      ? 'TAX INVOICE'
-      : data.shop.invoiceTitle.toUpperCase().includes('TAX INVOICE')
-        ? 'CASH MEMO / BILL'
-        : data.shop.invoiceTitle.toUpperCase();
+    // Right-hand Document Header Box
+    const docTitle = isReceipt
+      ? 'SERVICE RECEIPT / JOB SLIP'
+      : data.isGstInvoice
+        ? 'TAX INVOICE'
+        : data.shop.invoiceTitle.toUpperCase().includes('TAX INVOICE')
+          ? 'CASH MEMO / BILL'
+          : data.shop.invoiceTitle.toUpperCase();
 
-    doc.font('Helvetica-Bold').fontSize(13).fillColor('#b45309');
-    doc.text(docTitle, rightX - 185, y, { width: 185, align: 'right' });
+    doc.font('Helvetica-Bold').fontSize(isReceipt ? 12 : 13).fillColor('#b45309');
+    doc.text(docTitle, rightX - 205, y, { width: 205, align: 'right' });
 
     doc.font('Helvetica-Bold').fontSize(10).fillColor('#0f172a');
-    doc.text(`Bill No: ${data.invoiceNumber}`, rightX - 185, y + 18, {
-      width: 185,
-      align: 'right',
-    });
+    doc.text(
+      isReceipt ? `Receipt ID: ${data.invoiceNumber}` : `Bill No: ${data.invoiceNumber}`,
+      rightX - 205,
+      y + 18,
+      {
+        width: 205,
+        align: 'right',
+      }
+    );
+    let metaY = y + 32;
     doc.font('Helvetica').fontSize(9).fillColor('#334155');
-    doc.text(`Date: ${data.invoiceDate}`, rightX - 185, y + 32, {
-      width: 185,
-      align: 'right',
-    });
-    if (data.deliveryDate) {
-      doc.text(`Delivery: ${data.deliveryDate}`, rightX - 185, y + 44, {
-        width: 185,
+    if (!isReceipt && data.receiptIssuedAt) {
+      doc.text(`Service Receipt ID: ${data.invoiceNumber}`, rightX - 205, metaY, {
+        width: 205,
         align: 'right',
       });
+      metaY += 12;
     }
     doc.text(
-      `Status: ${data.paymentStatus.toUpperCase()}`,
-      rightX - 185,
-      data.deliveryDate ? y + 56 : y + 44,
-      { width: 185, align: 'right' }
+      `${isReceipt ? 'Drop-Off Date' : 'Date'}: ${data.invoiceDate}`,
+      rightX - 205,
+      metaY,
+      { width: 205, align: 'right' }
     );
+    metaY += 12;
+    if (data.deliveryDate) {
+      doc.font('Helvetica-Bold').fillColor('#b45309');
+      doc.text(`Delivery Date: ${data.deliveryDate}`, rightX - 205, metaY, {
+        width: 205,
+        align: 'right',
+      });
+      doc.font('Helvetica').fillColor('#334155');
+      metaY += 12;
+    }
+    doc.text(`Status: ${data.paymentStatus.toUpperCase()}`, rightX - 205, metaY, {
+      width: 205,
+      align: 'right',
+    });
 
-    y = Math.max(shopInfoY, y + 72) + 8;
+    y = Math.max(shopInfoY, metaY + 18) + 8;
 
     doc.moveTo(leftX, y).lineTo(rightX, y).lineWidth(1).strokeColor('#cbd5e1').stroke();
     y += 12;
@@ -204,7 +226,14 @@ export function buildInvoicePdfBuffer(data: PdfInvoiceData): Promise<Buffer> {
     doc.rect(leftX, y, pageWidth, 22).fill('#0f172a');
     doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#ffffff');
     doc.text('#', colX.num + 6, y + 7, { width: 20 });
-    doc.text('Work / Product & Tyre Details', colX.desc, y + 7, { width: 285 });
+    doc.text(
+      isReceipt
+        ? 'Job Description, Work on Vehicle & Tyre Details'
+        : 'Work / Product & Tyre Details',
+      colX.desc,
+      y + 7,
+      { width: 285 }
+    );
     doc.text('Qty', colX.qty, y + 7, { width: 45, align: 'right' });
     doc.text('Rate', colX.rate, y + 7, { width: 65, align: 'right' });
     doc.text('Amount', colX.amt, y + 7, { width: 64, align: 'right' });
@@ -309,10 +338,25 @@ export function buildInvoicePdfBuffer(data: PdfInvoiceData): Promise<Buffer> {
 
     doc.moveTo(summaryLeft, y).lineTo(rightX, y).lineWidth(0.75).strokeColor('#cbd5e1').stroke();
     y += 6;
-    addSummaryRow('Final Amount:', fmtRs(data.totalAmount), true, '#0f172a');
-    addSummaryRow('Amount Paid:', fmtRs(data.amountPaid), false, '#047857');
+    addSummaryRow(
+      isReceipt ? 'Estimated / Total:' : 'Final Amount:',
+      fmtRs(data.totalAmount),
+      true,
+      '#0f172a'
+    );
+    addSummaryRow(
+      isReceipt ? 'Advance Paid:' : 'Amount Paid:',
+      fmtRs(data.amountPaid),
+      false,
+      '#047857'
+    );
     const balance = Math.max(0, Number((data.totalAmount - data.amountPaid).toFixed(2)));
-    addSummaryRow('Balance Due:', fmtRs(balance), true, balance > 0 ? '#be123c' : '#0f172a');
+    addSummaryRow(
+      isReceipt ? 'Balance on Delivery:' : 'Balance Due:',
+      fmtRs(balance),
+      true,
+      balance > 0 ? '#be123c' : '#0f172a'
+    );
 
     y = Math.max(y, leftNotesY) + 24;
 
@@ -326,11 +370,23 @@ export function buildInvoicePdfBuffer(data: PdfInvoiceData): Promise<Buffer> {
     y += 10;
 
     doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#334155');
-    doc.text('Terms & Notes:', leftX, y, { width: 320 });
+    doc.text(isReceipt ? 'Customer Instructions:' : 'Terms & Notes:', leftX, y, { width: 320 });
     doc.font('Helvetica').fontSize(8).fillColor('#64748b');
-    doc.text(data.shop.invoiceTerms || '', leftX, y + 12, { width: 320 });
-    if (data.shop.invoiceFooterNote) {
-      doc.text(data.shop.invoiceFooterNote, leftX, doc.y + 4, { width: 320 });
+    if (isReceipt) {
+      doc.text(
+        `Please present this Service Receipt (ID: ${data.invoiceNumber}) on the Delivery Date to collect your vehicle/tyre and receive your Final Bill with the same ID.`,
+        leftX,
+        y + 12,
+        { width: 320 }
+      );
+      if (data.shop.invoiceTerms) {
+        doc.text(data.shop.invoiceTerms, leftX, doc.y + 4, { width: 320 });
+      }
+    } else {
+      doc.text(data.shop.invoiceTerms || '', leftX, y + 12, { width: 320 });
+      if (data.shop.invoiceFooterNote) {
+        doc.text(data.shop.invoiceFooterNote, leftX, doc.y + 4, { width: 320 });
+      }
     }
 
     doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0f172a');

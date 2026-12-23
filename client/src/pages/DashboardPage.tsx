@@ -286,7 +286,11 @@ export function DashboardPage() {
             <StatCard
               title="Total Bills Generated"
               value={formatNumber(data.summary.totalBillsGenerated)}
-              subtitle="All recorded invoices / cash memos"
+              subtitle={
+                (data.summary.pendingReceiptsCount ?? 0) > 0
+                  ? `${data.summary.pendingReceiptsCount} pending service receipt(s) awaiting delivery`
+                  : 'All finalized invoices / cash memos'
+              }
               icon={FileText}
               tone="default"
             />

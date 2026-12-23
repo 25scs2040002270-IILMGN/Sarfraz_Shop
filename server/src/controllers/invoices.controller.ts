@@ -35,6 +35,7 @@ const invoiceItemInputSchema = z.object({
 });
 
 const createInvoiceSchema = z.object({
+  recordType: z.enum(['receipt', 'bill']).optional().default('bill'),
   customerName: z.string().trim().min(1, 'Customer name is required').max(160),
   customerPhone: z.string().trim().max(30).optional().default(''),
   customerAddress: z.string().trim().max(400).optional().default(''),
@@ -49,6 +50,18 @@ const createInvoiceSchema = z.object({
     .default('cash'),
   notes: z.string().trim().max(600).optional().default(''),
   items: z.array(invoiceItemInputSchema).min(1, 'Add at least one bill item or job'),
+});
+
+const convertReceiptSchema = z.object({
+  billDate: nullableDateString,
+  deliveryDate: nullableDateString,
+  amountPaidNow: z.coerce.number().min(0).optional().default(0),
+  paymentMethod: z
+    .enum(['cash', 'upi', 'card', 'bank_transfer', 'other'])
+    .optional()
+    .default('cash'),
+  referenceNo: z.string().trim().max(80).optional().default(''),
+  notes: z.string().trim().max(600).optional(),
 });
 
 const updateInvoiceSchema = z.object({
@@ -140,6 +153,9 @@ async function fetchCompleteInvoice(invoiceIdOrToken: number | string, byShareTo
   const invRes = await query<{
     id: number;
     invoice_number: string;
+    record_type: 'receipt' | 'bill';
+    receipt_issued_at: string | null;
+    billed_at: string | null;
     customer_id: number | null;
     customer_name: string;
     customer_phone: string | null;
@@ -161,7 +177,8 @@ async function fetchCompleteInvoice(invoiceIdOrToken: number | string, byShareTo
     created_at: string;
     updated_at: string;
   }>(
-    `SELECT id, invoice_number, customer_id, customer_name, customer_phone, customer_address,
+    `SELECT id, invoice_number, record_type, receipt_issued_at, billed_at,
+            customer_id, customer_name, customer_phone, customer_address,
             vehicle_number, vehicle_type,
             TO_CHAR(invoice_date, 'YYYY-MM-DD') AS invoice_date,
             TO_CHAR(delivery_date, 'YYYY-MM-DD') AS delivery_date,
@@ -276,6 +293,9 @@ async function fetchCompleteInvoice(invoiceIdOrToken: number | string, byShareTo
   return {
     id: inv.id,
     invoiceNumber: inv.invoice_number,
+    recordType: inv.record_type,
+    receiptIssuedAt: inv.receipt_issued_at,
+    billedAt: inv.billed_at,
     customerId: inv.customer_id,
     customerName: inv.customer_name,
     customerPhone: inv.customer_phone ?? '',
@@ -360,6 +380,7 @@ export async function listInvoices(
   try {
     const q = String(req.query.q || '').trim();
     const status = String(req.query.status || '').trim();
+    const recordType = String(req.query.recordType || '').trim();
     const dateFrom = String(req.query.dateFrom || '').trim();
     const dateTo = String(req.query.dateTo || '').trim();
 
@@ -372,6 +393,11 @@ export async function listInvoices(
       conditions.push(
         `(inv.invoice_number ILIKE $${idx} OR inv.customer_name ILIKE $${idx} OR COALESCE(inv.customer_phone, '') ILIKE $${idx} OR COALESCE(inv.vehicle_number, '') ILIKE $${idx})`
       );
+    }
+
+    if (recordType && ['receipt', 'bill'].includes(recordType)) {
+      params.push(recordType);
+      conditions.push(`inv.record_type = $${params.length}`);
     }
 
     if (status && ['paid', 'partial', 'unpaid'].includes(status)) {
@@ -394,6 +420,9 @@ export async function listInvoices(
     const result = await query<{
       id: number;
       invoice_number: string;
+      record_type: 'receipt' | 'bill';
+      receipt_issued_at: string | null;
+      billed_at: string | null;
       customer_name: string;
       customer_phone: string | null;
       vehicle_number: string | null;
@@ -408,7 +437,8 @@ export async function listInvoices(
       item_count: string;
       created_at: string;
     }>(
-      `SELECT inv.id, inv.invoice_number, inv.customer_name, inv.customer_phone,
+      `SELECT inv.id, inv.invoice_number, inv.record_type, inv.receipt_issued_at, inv.billed_at,
+              inv.customer_name, inv.customer_phone,
               inv.vehicle_number, inv.vehicle_type,
               TO_CHAR(inv.invoice_date, 'YYYY-MM-DD') AS invoice_date,
               TO_CHAR(inv.delivery_date, 'YYYY-MM-DD') AS delivery_date,
@@ -428,6 +458,9 @@ export async function listInvoices(
       return {
         id: r.id,
         invoiceNumber: r.invoice_number,
+        recordType: r.record_type,
+        receiptIssuedAt: r.receipt_issued_at,
+        billedAt: r.billed_at,
         customerName: r.customer_name,
         customerPhone: r.customer_phone ?? '',
         vehicleNumber: r.vehicle_number ?? '',
@@ -584,16 +617,28 @@ export async function createInvoice(
 
     const shareToken = crypto.randomBytes(24).toString('hex');
 
+    const isReceipt = input.recordType === 'receipt';
+    if (isReceipt && !input.deliveryDate) {
+      throw new AppError(400, 'Delivery date is required when issuing a Service Receipt.');
+    }
+
+    const nowTimestamp = new Date();
     const invInsert = await client.query<{ id: number }>(
       `INSERT INTO invoices (
-         invoice_number, customer_id, customer_name, customer_phone, customer_address,
+         invoice_number, record_type, receipt_issued_at, billed_at,
+         customer_id, customer_name, customer_phone, customer_address,
          vehicle_number, vehicle_type, invoice_date, delivery_date,
          is_gst_invoice, gst_rate_applied, subtotal, discount_amount, gst_amount,
          total_amount, amount_paid, payment_status, notes, share_token, created_by
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9::date, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+       ) VALUES (
+         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::date, $12::date, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23
+       )
        RETURNING id`,
       [
         invoiceNumber,
+        input.recordType,
+        isReceipt ? nowTimestamp : null,
+        isReceipt ? null : nowTimestamp,
         customerId,
         input.customerName,
         input.customerPhone || null,
@@ -677,13 +722,18 @@ export async function createInvoice(
 
     await client.query(
       `INSERT INTO invoice_audit_logs (invoice_id, action, summary, new_snapshot, edited_by)
-       VALUES ($1, 'created', $2, $3::jsonb, $4)`,
+       VALUES ($1, $2, $3, $4::jsonb, $5)`,
       [
         invoiceId,
-        `Invoice ${invoiceNumber} created for ${input.customerName} (Total: ₹${fromPaise(calc.totalPaise)})`,
+        isReceipt ? 'receipt_issued' : 'created',
+        isReceipt
+          ? `Service Receipt ${invoiceNumber} issued for ${input.customerName} (Delivery: ${input.deliveryDate}, Est. Total: ₹${fromPaise(calc.totalPaise)})`
+          : `Invoice ${invoiceNumber} created for ${input.customerName} (Total: ₹${fromPaise(calc.totalPaise)})`,
         JSON.stringify({
           invoiceNumber,
+          recordType: input.recordType,
           customerName: input.customerName,
+          deliveryDate: input.deliveryDate,
           totalAmount: fromPaise(calc.totalPaise),
           amountPaid: fromPaise(paidPaise),
           itemCount: calc.computedItems.length,
@@ -695,7 +745,9 @@ export async function createInvoice(
     await client.query('COMMIT');
     const created = await fetchCompleteInvoice(invoiceId);
     res.status(201).json({
-      message: `Invoice ${invoiceNumber} generated successfully.`,
+      message: isReceipt
+        ? `Service Receipt ${invoiceNumber} issued! Same ID will be used on the Final Bill on delivery.`
+        : `Invoice ${invoiceNumber} generated successfully.`,
       invoice: created,
     });
   } catch (err) {
@@ -995,17 +1047,134 @@ export async function recordInvoicePayment(
   }
 }
 
+export async function convertReceiptToBill(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  const client = await pool.connect();
+  try {
+    const invoiceId = Number(req.params.id);
+    if (!Number.isInteger(invoiceId) || invoiceId <= 0) {
+      throw new AppError(400, 'Invalid receipt ID.');
+    }
+    const input = convertReceiptSchema.parse(req.body);
+    await client.query('BEGIN');
+
+    const invRes = await client.query<{
+      id: number;
+      invoice_number: string;
+      record_type: 'receipt' | 'bill';
+      total_amount: string;
+      amount_paid: string;
+      notes: string | null;
+    }>(
+      `SELECT id, invoice_number, record_type, total_amount, amount_paid, notes
+       FROM invoices WHERE id = $1 FOR UPDATE`,
+      [invoiceId]
+    );
+
+    const inv = invRes.rows[0];
+    if (!inv) {
+      throw new AppError(404, 'Service Receipt not found.');
+    }
+    if (inv.record_type === 'bill') {
+      throw new AppError(400, `Document ${inv.invoice_number} is already a Final Bill.`);
+    }
+
+    const totalPaise = toPaise(Number(inv.total_amount));
+    const currentPaidPaise = toPaise(Number(inv.amount_paid));
+    const addPaise = toPaise(input.amountPaidNow);
+    const nextPaidPaise = currentPaidPaise + addPaise;
+
+    if (nextPaidPaise > totalPaise) {
+      throw new AppError(
+        400,
+        `Payment exceeds balance due of ₹${fromPaise(totalPaise - currentPaidPaise)}.`
+      );
+    }
+
+    const nextStatus: 'unpaid' | 'partial' | 'paid' =
+      nextPaidPaise >= totalPaise ? 'paid' : nextPaidPaise > 0 ? 'partial' : 'unpaid';
+
+    await client.query(
+      `UPDATE invoices
+       SET record_type = 'bill',
+           billed_at = NOW(),
+           invoice_date = COALESCE($1::date, CURRENT_DATE),
+           delivery_date = COALESCE($2::date, delivery_date),
+           amount_paid = $3,
+           payment_status = $4,
+           notes = COALESCE($5, notes),
+           updated_at = NOW()
+       WHERE id = $6`,
+      [
+        input.billDate,
+        input.deliveryDate,
+        fromPaise(nextPaidPaise),
+        nextStatus,
+        input.notes !== undefined ? input.notes || null : null,
+        invoiceId,
+      ]
+    );
+
+    if (addPaise > 0) {
+      await client.query(
+        `INSERT INTO payments (
+           payment_date, direction, invoice_id, amount, payment_method, reference_no, notes, created_by
+         ) VALUES (COALESCE($1::date, CURRENT_DATE), 'incoming', $2, $3, $4, $5, $6, $7)`,
+        [
+          input.billDate,
+          invoiceId,
+          fromPaise(addPaise),
+          input.paymentMethod,
+          input.referenceNo || null,
+          `Delivery payment upon billing ${inv.invoice_number}`,
+          req.user?.id ?? null,
+        ]
+      );
+    }
+
+    await client.query(
+      `INSERT INTO invoice_audit_logs (invoice_id, action, summary, edited_by)
+       VALUES ($1, 'converted_to_bill', $2, $3)`,
+      [
+        invoiceId,
+        `Service Receipt ${inv.invoice_number} converted to Final Bill (Total: ₹${fromPaise(totalPaise)}, Paid: ₹${fromPaise(nextPaidPaise)}, Status: ${nextStatus})`,
+        req.user?.id ?? null,
+      ]
+    );
+
+    await client.query('COMMIT');
+    const converted = await fetchCompleteInvoice(invoiceId);
+    res.json({
+      message: `Converted Service Receipt ${inv.invoice_number} to Final Bill with the same Unique ID!`,
+      invoice: converted,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+}
+
 async function sendInvoicePdf(
   invoice: Awaited<ReturnType<typeof fetchCompleteInvoice>>,
   res: Response,
-  disposition: 'attachment' | 'inline'
+  disposition: 'attachment' | 'inline',
+  forcedDocType?: 'receipt' | 'bill'
 ) {
   if (!invoice) {
     throw new AppError(404, 'Invoice not found.');
   }
 
+  const effectiveRecordType = forcedDocType ?? invoice.recordType;
+
   const pdfData: PdfInvoiceData = {
     invoiceNumber: invoice.invoiceNumber,
+    recordType: effectiveRecordType,
+    receiptIssuedAt: invoice.receiptIssuedAt,
     invoiceDate: invoice.invoiceDate,
     deliveryDate: invoice.deliveryDate,
     isGstInvoice: invoice.isGstInvoice,
@@ -1028,7 +1197,8 @@ async function sendInvoicePdf(
   };
 
   const buffer = await buildInvoicePdfBuffer(pdfData);
-  const safeFilename = `Invoice-${invoice.invoiceNumber.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+  const filePrefix = effectiveRecordType === 'receipt' ? 'Receipt' : 'Invoice';
+  const safeFilename = `${filePrefix}-${invoice.invoiceNumber.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `${disposition}; filename="${safeFilename}"`);
   res.send(buffer);
@@ -1044,8 +1214,9 @@ export async function downloadInvoicePdf(
     if (!Number.isInteger(id) || id <= 0) {
       throw new AppError(400, 'Invalid invoice ID.');
     }
+    const docParam = req.query.doc === 'receipt' ? 'receipt' : undefined;
     const invoice = await fetchCompleteInvoice(id);
-    await sendInvoicePdf(invoice, res, 'attachment');
+    await sendInvoicePdf(invoice, res, 'attachment', docParam);
   } catch (err) {
     next(err);
   }

@@ -85,6 +85,7 @@ export function BillingPage() {
   const [loading, setLoading] = useState(true);
 
   // Create / Edit mode
+  const [recordType, setRecordType] = useState<'receipt' | 'bill'>('bill');
   const [editingInvoiceId, setEditingInvoiceId] = useState<number | null>(null);
   const [editingInvoiceNumber, setEditingInvoiceNumber] = useState<string>('');
   const [editReason, setEditReason] = useState('');
@@ -144,6 +145,7 @@ export function BillingPage() {
   }, [loadBillingWorkspace]);
 
   const loadInvoiceIntoEditor = useCallback((inv: FullInvoiceRecord) => {
+    setRecordType(inv.recordType);
     setEditingInvoiceId(inv.id);
     setEditingInvoiceNumber(inv.invoiceNumber);
     setEditReason('');
@@ -274,6 +276,7 @@ export function BillingPage() {
   }
 
   function resetForm() {
+    setRecordType('bill');
     setEditingInvoiceId(null);
     setEditingInvoiceNumber('');
     setEditReason('');
@@ -374,6 +377,7 @@ export function BillingPage() {
           {
             method: 'POST',
             body: JSON.stringify({
+              recordType,
               customerName: customerName.trim(),
               customerPhone: customerPhone.trim(),
               customerAddress: customerAddress.trim(),
@@ -427,6 +431,9 @@ export function BillingPage() {
       inv.vehicleNumber.toLowerCase().includes(q)
     );
   });
+
+  const pendingReceipts = filteredInvoices.filter((inv) => inv.recordType === 'receipt');
+  const finalizedBills = filteredInvoices.filter((inv) => inv.recordType === 'bill');
 
   if (loading || !shopSettings || !dropdowns) {
     return <LoadingSpinner label="Loading Billing & Invoice system..." />;
@@ -487,14 +494,57 @@ export function BillingPage() {
         onSubmit={handleSubmit}
         className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-6"
       >
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2">
             <FilePlus2 className="h-5 w-5 text-amber-600" />
-            <h3 className="text-base font-semibold text-slate-900">
-              {editingInvoiceId ? 'Update Invoice Details' : 'Create New Bill / Cash Memo'}
-            </h3>
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">
+                {editingInvoiceId
+                  ? `Update ${recordType === 'receipt' ? 'Service Receipt' : 'Invoice'} Details`
+                  : recordType === 'receipt'
+                    ? 'Issue Service Receipt (Customer Drop-Off Slip)'
+                    : 'Create New Final Bill / Cash Memo'}
+              </h3>
+              <p className="text-xs text-slate-500">
+                {recordType === 'receipt'
+                  ? 'Give this receipt when customer drops off tyre/vehicle. On delivery date, convert the same Unique ID into the Final Bill.'
+                  : 'Create an immediate Final Bill or Cash Memo.'}
+              </p>
+            </div>
           </div>
-          {editingInvoiceId && (
+
+          {!editingInvoiceId ? (
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  setRecordType('receipt');
+                  if (amountPaid === '') setAmountPaid('0');
+                }}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  recordType === 'receipt'
+                    ? 'bg-amber-500 text-slate-950 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Issue Service Receipt
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRecordType('bill');
+                  if (amountPaid === '0') setAmountPaid('');
+                }}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  recordType === 'bill'
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Generate Final Bill
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
               onClick={resetForm}
@@ -568,7 +618,8 @@ export function BillingPage() {
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Invoice Date <span className="text-rose-600">*</span>
+              {recordType === 'receipt' ? 'Drop-Off Date' : 'Invoice Date'}{' '}
+              <span className="text-rose-600">*</span>
             </label>
             <input
               type="date"
@@ -581,10 +632,16 @@ export function BillingPage() {
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Delivery Date (Optional)
+              Delivery Date{' '}
+              {recordType === 'receipt' ? (
+                <span className="text-rose-600">*</span>
+              ) : (
+                '(Optional)'
+              )}
             </label>
             <input
               type="date"
+              required={recordType === 'receipt'}
               value={deliveryDate}
               onChange={(e) => setDeliveryDate(e.target.value)}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
@@ -889,7 +946,9 @@ export function BillingPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Amount Paid Now (₹)
+                    {recordType === 'receipt'
+                      ? 'Advance Paid Now (₹)'
+                      : 'Amount Paid Now (₹)'}
                   </label>
                   <input
                     type="number"
@@ -898,11 +957,15 @@ export function BillingPage() {
                     step="0.01"
                     value={amountPaid}
                     onChange={(e) => setAmountPaid(e.target.value)}
-                    placeholder={`Full: ${finalAmount}`}
+                    placeholder={
+                      recordType === 'receipt' ? '0 (advance optional)' : `Full: ${finalAmount}`
+                    }
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
                   />
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Leave blank for full payment ({formatINR(finalAmount)}). Enter 0 for unpaid.
+                    {recordType === 'receipt'
+                      ? 'Enter 0 if customer will pay on delivery date.'
+                      : `Leave blank for full payment (${formatINR(finalAmount)}). Enter 0 for unpaid.`}
                   </p>
                 </div>
 
@@ -962,13 +1025,15 @@ export function BillingPage() {
             )}
 
             <div className="border-t border-slate-200 pt-3 flex justify-between text-lg font-bold text-slate-900">
-              <span>Final Amount</span>
+              <span>{recordType === 'receipt' ? 'Estimated Amount' : 'Final Amount'}</span>
               <span>{formatINR(finalAmount)}</span>
             </div>
 
             {!editingInvoiceId && (
               <div className="flex justify-between text-xs text-slate-600">
-                <span>Balance Due After Payment</span>
+                <span>
+                  {recordType === 'receipt' ? 'Balance Due on Delivery' : 'Balance Due After Payment'}
+                </span>
                 <span className={balanceDue > 0 ? 'font-bold text-rose-700' : 'font-semibold text-emerald-700'}>
                   {formatINR(balanceDue)}
                 </span>
@@ -978,23 +1043,130 @@ export function BillingPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 transition-colors"
+              className={`w-full rounded-lg px-4 py-3 text-sm font-semibold disabled:opacity-60 transition-colors ${
+                recordType === 'receipt'
+                  ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                  : 'bg-slate-900 text-white hover:bg-slate-800'
+              }`}
             >
               {submitting
-                ? 'Saving Bill...'
+                ? 'Saving...'
                 : editingInvoiceId
                   ? 'Save Changes & Record Audit Log'
-                  : 'Generate & Save Invoice'}
+                  : recordType === 'receipt'
+                    ? 'Issue Service Receipt (Same ID for Final Bill)'
+                    : 'Generate & Save Final Bill'}
             </button>
           </div>
         </div>
       </form>
 
-      {/* Searchable Generated Bills Table */}
+      {/* Pending Service Receipts (Awaiting Delivery & Final Bill) */}
+      <section className="rounded-xl border border-amber-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">
+              Pending Service Receipts (Awaiting Delivery — {pendingReceipts.length})
+            </h3>
+            <p className="text-xs text-slate-500">
+              When the customer returns on the Delivery Date with their receipt, click View / Convert to Final Bill (keeps the exact same Unique ID).
+            </p>
+          </div>
+        </div>
+
+        {pendingReceipts.length === 0 ? (
+          <EmptyState
+            icon={Receipt}
+            title="No pending service receipts"
+            description="Switch the form above to 'Issue Service Receipt' when a customer drops off a tyre/vehicle for repair or resoling."
+            compact
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead className="border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                <tr>
+                  <th className="py-2.5 pr-4">Receipt ID</th>
+                  <th className="py-2.5 pr-4">Customer &amp; Mobile</th>
+                  <th className="py-2.5 pr-4">Vehicle</th>
+                  <th className="py-2.5 pr-4">Delivery Date</th>
+                  <th className="py-2.5 pr-4 text-right">Est. Total / Advance</th>
+                  <th className="py-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {pendingReceipts.map((rec) => (
+                  <tr key={rec.id} className="bg-amber-50/30 hover:bg-amber-50/60">
+                    <td className="py-3 pr-4 font-bold text-amber-800">
+                      {rec.invoiceNumber}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <p className="font-medium text-slate-800">{rec.customerName}</p>
+                      {rec.customerPhone && (
+                        <p className="text-xs text-slate-500">{rec.customerPhone}</p>
+                      )}
+                    </td>
+                    <td className="py-3 pr-4 text-slate-600">
+                      {rec.vehicleNumber || rec.vehicleType || '—'}
+                    </td>
+                    <td className="py-3 pr-4 font-semibold text-slate-900">
+                      {rec.deliveryDate ? formatDisplayDate(rec.deliveryDate) : '—'}
+                    </td>
+                    <td className="py-3 pr-4 text-right">
+                      <p className="font-bold text-slate-900">{formatINR(rec.totalAmount)}</p>
+                      <p className="text-[11px] text-slate-500">
+                        Adv: {formatINR(rec.amountPaid)} · Bal: {formatINR(rec.balanceDue)}
+                      </p>
+                    </td>
+                    <td className="py-3 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void openInvoicePreview(rec.id)}
+                          className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          View / Convert to Bill
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            window.open(apiUrl(`/invoices/${rec.id}/pdf`), '_blank', 'noopener')
+                          }
+                          className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100"
+                          title="Download Receipt PDF"
+                        >
+                          <Download className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            apiRequest<{ invoice: FullInvoiceRecord }>(`/invoices/${rec.id}`)
+                              .then((res) => loadInvoiceIntoEditor(res.invoice))
+                              .catch(() => {});
+                          }}
+                          className="rounded-md p-1.5 text-slate-600 hover:bg-amber-100"
+                          title="Edit Receipt"
+                        >
+                          <Edit3 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Searchable Generated Final Bills Table */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-semibold text-slate-900">Generated Bills</h3>
+            <h3 className="text-base font-semibold text-slate-900">
+              Finalized Bills ({finalizedBills.length})
+            </h3>
             <p className="text-xs text-slate-500">
               View, edit, download PDF, print A4, or share bills on WhatsApp
             </p>
@@ -1005,17 +1177,17 @@ export function BillingPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search bill #, customer, phone, vehicle..."
+              placeholder="Search bill #, receipt #, customer, vehicle..."
               className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-xs focus:border-amber-500 focus:outline-none"
             />
           </div>
         </div>
 
-        {filteredInvoices.length === 0 ? (
+        {finalizedBills.length === 0 ? (
           <EmptyState
             icon={Receipt}
-            title="No matching invoices found"
-            description="Create your first invoice using the billing form above. Generated bills will appear here for PDF download, A4 printing, and WhatsApp sharing."
+            title="No matching final bills found"
+            description="Create a Final Bill or convert a Pending Service Receipt above. Generated bills will appear here for PDF download, A4 printing, and WhatsApp sharing."
             compact
           />
         ) : (
@@ -1033,7 +1205,7 @@ export function BillingPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredInvoices.map((inv) => (
+                {finalizedBills.map((inv) => (
                   <tr key={inv.id} className="hover:bg-slate-50/70">
                     <td className="py-3 pr-4 font-semibold text-slate-900">
                       {inv.invoiceNumber}
