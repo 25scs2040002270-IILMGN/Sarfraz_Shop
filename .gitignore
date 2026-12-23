@@ -3,7 +3,6 @@ dist/
 build/
 .env
 .env.local
-.pgdata/
 *.log
 *.tsbuildinfo
 .DS_Store

@@ -1,133 +1,116 @@
 # SARFRAZ Tyres Resole and Repair Shop — Management System
 
-A production-oriented, single-owner shop management web application for **SARFRAZ Tyres Resole and Repair Shop** (Sir Sayyad Colony, Ramgarh, Jharkhand, India).
+A lightweight, responsive, **100% local-first** single-owner shop management web application built for **SARFRAZ Tyres Resole and Repair Shop** (*Sir Sayyad Colony, Ramgarh, Jharkhand, India*).
 
-## Features
-- **Owner Authentication**: `bcryptjs` password hashing, `httpOnly` JWT cookie sessions, login rate limiting, protected routes, and password update.
-- **Dashboard & Analytics**:
-  - Live KPI cards calculated from PostgreSQL (Today's Sales, Monthly Sales, Total Inventory Items, Low Stock Items, Total Bills Generated, Estimated Monthly Profit).
-  - Sales Analytics (Daily / Weekly / Monthly / Yearly graphs + period-over-period comparisons).
-  - Financial Analytics (Product Sales, Service Income, COGS from linked products, Purchases, Shop Expenses, Estimated Operating Profit & Net Cash Flow with transparent manual-inventory notes).
-  - Inventory Analytics (By Category, By Brand, By Product Quantity, and Low-Stock Alerts).
-  - Service Analytics (Tyres Sold, Total Repair Jobs, Puncture Repair Jobs, Tyre Resole Jobs, Other Services).
-- **Billing & Invoices**:
-  - Non-GST Cash Memo / Bill enforcement while unregistered, with configurable future GST support.
-  - Atomic, duplicate-free invoice number generation (`FOR UPDATE` row locking).
-  - Inline `+ Custom / Add New` dropdowns for Tyre Category, Brand, Type, Size, and Job/Service Types persisted in PostgreSQL.
-  - A4 printable view, server-generated A4 PDF downloads (`pdfkit`), WhatsApp shareable PDF links, invoice editing with full audit trail, and payment tracking (`Cash`, `UPI`, `Card`, `Bank Transfer`, `Other`).
-- **Manual Inventory Management**:
-  - Add/edit/delete products (tyres, tubes, repair materials, other items), manual increase/decrease/set stock updates, per-product minimum stock thresholds, `LOW STOCK ALERT` notifications, and stock adjustment history.
-  - **Strict Rule**: Neither billing nor purchase recording automatically modifies inventory counts.
-- **Purchase Management**: Record supplier purchases, partial/unpaid/paid balances, and supplier payments.
-- **Shop Expenses**: Full CRUD for operating expenses feeding into profit and financial analytics.
-- **Customer & Sales History**: Search by invoice number, customer name, mobile number, vehicle number, date range, and payment status.
-- **10 Business Reports (PDF & CSV)**: Daily, Weekly, Monthly, Yearly Sales, Purchases, Expenses, Inventory, Low-Stock, Profit & Loss Summary, and Customer Payment reports.
+> **Privacy & Storage Guarantee:** All business data is stored locally inside the user's phone or laptop browser (**IndexedDB**). **Zero shop records are stored in any online or cloud database.** Daily backups export cleanly as `.json` files for a pen drive and can be restored onto any new phone or laptop.
+
+---
+
+## Key Features
+
+### 1. Local Device Storage & Daily Pen Drive Backup
+- **Zero Cloud Database**: Works on mobile phones and laptops without any external database server.
+- **1-Click Pen Drive Export (`.json`)**: Export all bills, service receipts, inventory, stock history, purchases, expenses, custom dropdowns, shop logo, settings, and owner credentials directly to a pen drive (or device Downloads folder) from the Dashboard, Sidebar, or Settings.
+- **1-Click Import / Restore**: Restore any exported `.json` backup file from **Settings** or directly on the **Login screen** when switching to a new phone or laptop.
+- **3-Month Practice / Sample Data**: Load realistic 3-month sample records to explore every graph and report, and delete all sample data anytime in one click without touching real records.
+
+### 2. Service Receipt → Final Bill Lifecycle & Billing
+- **Short Service Receipt (Drop-Off Slip)**: Issues a concise receipt containing shop logo/details, unique Receipt ID, drop-off & delivery dates, job/tyre details, and estimated/advance amounts—intentionally keeping Customer & Vehicle details off the receipt so the slip stays short.
+- **Convert to Final Bill (Same Unique ID)**: On delivery day, convert any pending Service Receipt into the Final Bill keeping the **exact same Unique ID**, with full Customer Details, Vehicle Details, Non-GST notice, payment recording, and edit audit trail.
+- **Client-Side A4 PDF, Printing & WhatsApp Share**: Generates printable A4 views and downloadable PDFs (`jsPDF`) completely offline on the device.
+- **Non-GST Compliance**: Enforces Non-GST Cash Memo / Bill mode while unregistered, with configurable future GST settings.
+- **Custom Dropdowns**: Inline `+ Custom / Add New` options for Tyre Category, Brand, Type, Size, and Job/Service Types with safe delete protection.
+
+### 3. Manual Inventory, Purchases & Expenses
+- **Strict Manual Inventory Control**: Neither billing nor purchase recording automatically modifies stock levels; all stock increases, decreases, and thresholds are controlled explicitly by the owner with adjustment logs and **LOW STOCK ALERT** banners.
+- **Purchase Management**: Track supplier purchases, partial/unpaid/paid balances, and outgoing supplier payments.
+- **Shop Expenses**: Track daily shop expenses across categories for accurate profit reporting.
+
+### 4. Dashboard Analytics & 10 Business Reports
+- **Interactive Dashboard (`Recharts`)**: Today's & Monthly Sales, Inventory counts, Low-Stock alerts, Bills/Pending Receipts count, Estimated Monthly Profit (`Revenue - COGS - Expenses`), Sales Analytics (Daily / Weekly / Monthly / Yearly + period comparison), Financial Analytics, Inventory Analytics, and Service Analytics.
+- **10 Exportable Reports (PDF & CSV)**: Daily Sales, Weekly Sales, Monthly Sales, Yearly Sales, Purchases, Expenses, Inventory, Low-Stock, Profit & Loss Summary, and Customer Payments—exported locally without a backend server.
+
+---
+
+## Default Local Login Credentials
+
+On a fresh device / browser:
+- **Owner Name**: `Sarfraz Ansari`
+- **Username**: `owner` (or email `sarfraztyres@gmail.com`)
+- **Password**: `Sarfraz@123`
+
+You can change the password anytime under **Settings → Owner Security** (the updated password is stored locally and preserved in pen-drive backups).
+
+---
 
 ## Folder Structure
+
 ```text
 sarfraz tyres/
-├── .env.example
-├── package.json
-├── render.yaml                  # Render backend deployment blueprint
-├── scripts/
-│   └── run-simultaneous.mjs     # Runs Dev (5173/5000) + Prod (4000) locally
-├── server/
-│   ├── package.json
-│   ├── tsconfig.json
-│   └── src/
-│       ├── app.ts
-│       ├── index.ts
-│       ├── config/env.ts
-│       ├── db/
-│       │   ├── embedded.ts
-│       │   ├── migrate.ts
-│       │   ├── pool.ts
-│       │   ├── seed.ts
-│       │   └── migrations/
-│       │       ├── 001_initial_schema.sql
-│       │       ├── 002_stage2_schema.sql
-│       │       └── 003_stage3_schema.sql
-│       ├── middleware/
-│       ├── controllers/
-│       ├── routes/
-│       └── utils/
+├── package.json                          # Root convenience scripts forwarding to client/
+├── README.md
 └── client/
+    ├── index.html
     ├── package.json
-    ├── vercel.json              # Vercel SPA rewrite configuration
-    ├── .env.example
+    ├── tsconfig.json
+    ├── tsconfig.app.json
+    ├── tsconfig.node.json
+    ├── tailwind.config.js
+    ├── postcss.config.js
+    ├── vite.config.ts
+    ├── vercel.json                       # Vercel SPA routing rewrite
+    ├── public/
+    │   └── shop-logo.png                 # Official SARFRAZ Tyres shop logo & favicon
     └── src/
         ├── App.tsx
         ├── context/AuthContext.tsx
         ├── lib/
-        ├── types/
+        │   ├── api.ts                    # Routes all app operations to local IndexedDB engine
+        │   └── format.ts
+        ├── local/
+        │   ├── analytics.ts              # Dashboard KPIs, chart series & 10 report generators
+        │   ├── backup.ts                 # Pen-drive JSON backup export, validation & restore
+        │   ├── crypto.ts                 # Web Crypto PBKDF2 password hashing & SHA-256 fallback
+        │   ├── db.ts                     # IndexedDB store, schema & default owner/shop seeding
+        │   ├── demoData.ts               # Reversible 3-month sample data loader & cleaner
+        │   ├── localApi.ts               # Complete offline REST-compatible handler
+        │   └── pdfGenerator.ts           # Offline jsPDF invoice/receipt/report PDF & CSV export
         ├── components/
-        └── pages/
+        │   ├── backup/                   # PenDriveBackupCard & login restore button
+        │   ├── billing/                  # PrintableInvoiceModal (A4 print, PDF, WhatsApp share)
+        │   ├── common/
+        │   ├── dashboard/
+        │   └── layout/                   # Sidebar, Topbar, AppLayout
+        ├── pages/                        # Dashboard, Billing, Inventory, Purchases, Sales History, Expenses, Reports, Settings, Login
+        └── types/index.ts
 ```
+
+---
 
 ## Local Development
 
-1. Copy `.env.example` to `.env` and customize `JWT_SECRET`, `OWNER_PASSWORD`, and database settings.
-   - If PostgreSQL is not installed system-wide, set `USE_EMBEDDED_PG=true` in `.env` for local development.
-2. Install all dependencies:
+1. Install dependencies:
    ```bash
    npm run install:all
    ```
-3. Run database migrations and seed initial owner & shop settings:
+2. Start the development server (`http://localhost:5173`):
    ```bash
-   npm run db:setup
+   npm run dev
    ```
-4. Start Development (or both Development + Local Production preview):
+3. Typecheck and build for production:
    ```bash
-   npm run dev        # Dev frontend (5173) + Dev API (5000)
-   npm run build      # Build production bundles
-   npm run dev:all    # Dev (5173/5000) + Production build (4000) simultaneously
+   npm run typecheck
+   npm run build
    ```
 
-## Production Deployment Guide
+---
 
-### 1. Production PostgreSQL Database
-Create a managed PostgreSQL database (e.g., **Neon**, **Supabase**, or **Render PostgreSQL**) and copy its `DATABASE_URL` connection string.
+## Static Hosting on Vercel (No Backend / No Database Required)
 
-Run migrations and initial seed against your production `DATABASE_URL`:
-```bash
-DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DB_NAME?sslmode=require" npm --prefix server run db:migrate
-DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DB_NAME?sslmode=require" OWNER_PASSWORD="StrongPasswordHere" npm --prefix server run db:seed
-```
-
-### 2. Backend on Render
-1. Push this repository to GitHub/GitLab (do **not** commit `.env`).
-2. Create a new **Web Service** on Render using root directory `server` (or deploy both the PostgreSQL database and Web Service together via **New + → Blueprint** using `render.yaml`).
-   - **Build Command**: `npm install --include=dev && npm run build`
-   - **Start Command**: `npm run start`
-   - **Health Check Path**: `/api/health`
-3. Configure Environment Variables on Render:
-   - `NODE_ENV=production`
-   - `USE_EMBEDDED_PG=false`
-   - `SERVE_CLIENT=false`
-   - `DATABASE_URL=<your production PostgreSQL URL>`
-   - `JWT_SECRET=<strong random 32+ char secret>`
-   - `CLIENT_URL=https://<your-vercel-domain>.vercel.app`
-   - `CORS_ORIGINS=https://<your-vercel-domain>.vercel.app`
-   - `COOKIE_SECURE=true`
-   - `COOKIE_SAME_SITE=none` (required when Vercel and Render are on different domains)
-
-### 3. Frontend on Vercel
-1. Import the repository into Vercel with **Root Directory** set to `client`.
-2. Build settings:
+1. Push this repository to GitHub.
+2. Import the project in **Vercel** with:
+   - **Root Directory**: `client`
    - **Framework Preset**: Vite
    - **Build Command**: `npm run build`
    - **Output Directory**: `dist`
-3. Add Environment Variable on Vercel:
-   - `VITE_API_BASE_URL=https://<your-render-service>.onrender.com`
-4. `client/vercel.json` is included so React Router paths work on refresh.
-
-## Database Backup & Restore
-Run regular backups against your production PostgreSQL database using `pg_dump`:
-```bash
-# Backup (compressed custom format)
-pg_dump "$DATABASE_URL" -Fc -f sarfraz_tyres_backup_$(date +%F).dump
-
-# Restore into a fresh database
-pg_restore --clean --if-exists -d "$DATABASE_URL" sarfraz_tyres_backup_YYYY-MM-DD.dump
-```
-For local embedded-PG development, back up the `.pgdata/` directory while the server is stopped or use `pg_dump` while running.
+3. No environment variables or external backend/database services are required (`client/vercel.json` handles SPA refresh routing). All shop data stays strictly inside each user's local device browser.

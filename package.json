@@ -1,21 +1,13 @@
 {
   "name": "sarfraz-tyres-management",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "SARFRAZ Tyres Resole and Repair Shop Management System - Stage 1",
+  "description": "SARFRAZ Tyres Resole and Repair Shop Management System (Local-First + Pen Drive Backup)",
   "scripts": {
-    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
-    "dev": "concurrently -n API,WEB -c blue,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
-    "dev:all": "node scripts/run-simultaneous.mjs",
-    "dev:server": "npm --prefix server run dev",
-    "dev:client": "npm --prefix client run dev",
-    "start:prod": "node -e \"process.env.NODE_ENV='production';process.env.PORT=process.env.PORT||'4000';process.env.SERVE_CLIENT='true';import('./server/dist/index.js');\"",
-    "build": "npm --prefix server run build && npm --prefix client run build",
-    "db:migrate": "npm --prefix server run db:migrate",
-    "db:seed": "npm --prefix server run db:seed",
-    "db:setup": "npm --prefix server run db:migrate && npm --prefix server run db:seed"
-  },
-  "devDependencies": {
-    "concurrently": "^9.1.2"
+    "install:all": "npm --prefix client install",
+    "dev": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "preview": "npm --prefix client run preview",
+    "typecheck": "npm --prefix client run typecheck"
   }
 }
