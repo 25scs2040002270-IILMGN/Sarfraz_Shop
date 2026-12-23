@@ -69,8 +69,8 @@ export function PrintableInvoiceModal({
         : `Bill No: *${invoice.invoiceNumber}*`,
       isReceipt ? `Drop-Off Date: ${invoice.invoiceDate}` : `Date: ${invoice.invoiceDate}`,
       invoice.deliveryDate ? `Delivery Date: *${invoice.deliveryDate}*` : '',
-      `Customer: ${invoice.customerName}`,
-      invoice.vehicleNumber ? `Vehicle: ${invoice.vehicleNumber}` : '',
+      !isReceipt ? `Customer: ${invoice.customerName}` : '',
+      !isReceipt && invoice.vehicleNumber ? `Vehicle: ${invoice.vehicleNumber}` : '',
       `${isReceipt ? 'Estimated Amount' : 'Total Amount'}: *${formatINR(invoice.totalAmount)}*`,
       `${isReceipt ? 'Advance Paid' : 'Paid'}: ${formatINR(invoice.amountPaid)}`,
       invoice.balanceDue > 0
@@ -527,42 +527,44 @@ export function PrintableInvoiceModal({
             </div>
           </div>
 
-          {/* Customer & Vehicle Details */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-5 rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-xs">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Customer Details
-              </p>
-              <p className="text-sm font-semibold text-slate-900 mt-1">
-                {invoice.customerName}
-              </p>
-              {invoice.customerPhone && (
-                <p className="text-slate-600 mt-0.5">Mobile: {invoice.customerPhone}</p>
-              )}
-              {invoice.customerAddress && (
-                <p className="text-slate-600 mt-0.5">{invoice.customerAddress}</p>
-              )}
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Vehicle &amp; Tax Info
-              </p>
-              <p className="text-sm font-semibold text-slate-900 mt-1">
-                {invoice.vehicleNumber || 'No Vehicle Reg. Provided'}
-              </p>
-              <p className="text-slate-600 mt-0.5">
-                Vehicle Type: {invoice.vehicleType || '—'}
-              </p>
-              {!invoice.isGstInvoice && (
-                <p className="text-slate-500 mt-0.5">
-                  Non-GST Bill (Unregistered — No GST charged)
+          {/* Customer & Vehicle Details (shown only on Final Bill so Service Receipt stays short) */}
+          {!isReceipt && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-5 rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-xs">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Customer Details
                 </p>
-              )}
+                <p className="text-sm font-semibold text-slate-900 mt-1">
+                  {invoice.customerName}
+                </p>
+                {invoice.customerPhone && (
+                  <p className="text-slate-600 mt-0.5">Mobile: {invoice.customerPhone}</p>
+                )}
+                {invoice.customerAddress && (
+                  <p className="text-slate-600 mt-0.5">{invoice.customerAddress}</p>
+                )}
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Vehicle &amp; Tax Info
+                </p>
+                <p className="text-sm font-semibold text-slate-900 mt-1">
+                  {invoice.vehicleNumber || 'No Vehicle Reg. Provided'}
+                </p>
+                <p className="text-slate-600 mt-0.5">
+                  Vehicle Type: {invoice.vehicleType || '—'}
+                </p>
+                {!invoice.isGstInvoice && (
+                  <p className="text-slate-500 mt-0.5">
+                    Non-GST Bill (Unregistered — No GST charged)
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Line Items Table */}
-          <div className="overflow-x-auto">
+          <div className={`${isReceipt ? 'mt-5 ' : ''}overflow-x-auto`}>
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-900 text-white">

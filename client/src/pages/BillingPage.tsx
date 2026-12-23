@@ -556,6 +556,12 @@ export function BillingPage() {
         </div>
 
         {/* Customer & Vehicle Details */}
+        {recordType === 'receipt' && (
+          <p className="mb-3 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs text-blue-900">
+            Customer and vehicle details are saved here for your records and printed{' '}
+            <strong>only on the Final Bill</strong> so the customer&apos;s Service Receipt stays short.
+          </p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">

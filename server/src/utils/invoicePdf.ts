@@ -186,33 +186,35 @@ export function buildInvoicePdfBuffer(data: PdfInvoiceData): Promise<Buffer> {
     doc.moveTo(leftX, y).lineTo(rightX, y).lineWidth(1).strokeColor('#cbd5e1').stroke();
     y += 12;
 
-    // Customer & Vehicle Box
-    doc.roundedRect(leftX, y, pageWidth, 62, 4).fillAndStroke('#f8fafc', '#e2e8f0');
+    if (!isReceipt) {
+      // Customer & Vehicle Box (Final Bill only; omitted on Service Receipt to keep it short)
+      doc.roundedRect(leftX, y, pageWidth, 62, 4).fillAndStroke('#f8fafc', '#e2e8f0');
 
-    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#64748b');
-    doc.text('BILL TO (CUSTOMER)', leftX + 10, y + 8);
-    doc.text('VEHICLE DETAILS', leftX + 290, y + 8);
+      doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#64748b');
+      doc.text('BILL TO (CUSTOMER)', leftX + 10, y + 8);
+      doc.text('VEHICLE DETAILS', leftX + 290, y + 8);
 
-    doc.font('Helvetica-Bold').fontSize(10).fillColor('#0f172a');
-    doc.text(data.customerName || 'Walk-in Customer', leftX + 10, y + 20, { width: 265 });
-    doc.font('Helvetica').fontSize(9).fillColor('#334155');
-    if (data.customerPhone) {
-      doc.text(`Mobile: ${data.customerPhone}`, leftX + 10, y + 34, { width: 265 });
+      doc.font('Helvetica-Bold').fontSize(10).fillColor('#0f172a');
+      doc.text(data.customerName || 'Walk-in Customer', leftX + 10, y + 20, { width: 265 });
+      doc.font('Helvetica').fontSize(9).fillColor('#334155');
+      if (data.customerPhone) {
+        doc.text(`Mobile: ${data.customerPhone}`, leftX + 10, y + 34, { width: 265 });
+      }
+      if (data.customerAddress) {
+        doc.text(data.customerAddress, leftX + 10, y + 46, { width: 265, ellipsis: true });
+      }
+
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0f172a');
+      doc.text(data.vehicleNumber || 'N/A', leftX + 290, y + 20, { width: 215 });
+      doc.font('Helvetica').fontSize(9).fillColor('#334155');
+      doc.text(`Type: ${data.vehicleType || '—'}`, leftX + 290, y + 34, { width: 215 });
+      if (!data.isGstInvoice) {
+        doc.fontSize(8).fillColor('#64748b');
+        doc.text('Non-GST Bill (Unregistered Dealer)', leftX + 290, y + 47, { width: 215 });
+      }
+
+      y += 74;
     }
-    if (data.customerAddress) {
-      doc.text(data.customerAddress, leftX + 10, y + 46, { width: 265, ellipsis: true });
-    }
-
-    doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0f172a');
-    doc.text(data.vehicleNumber || 'N/A', leftX + 290, y + 20, { width: 215 });
-    doc.font('Helvetica').fontSize(9).fillColor('#334155');
-    doc.text(`Type: ${data.vehicleType || '—'}`, leftX + 290, y + 34, { width: 215 });
-    if (!data.isGstInvoice) {
-      doc.fontSize(8).fillColor('#64748b');
-      doc.text('Non-GST Bill (Unregistered Dealer)', leftX + 290, y + 47, { width: 215 });
-    }
-
-    y += 74;
 
     // Items Table Header
     const colX = {
