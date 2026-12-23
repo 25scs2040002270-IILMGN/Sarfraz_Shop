@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BarChart3, Download, FileSpreadsheet, FileText, Info } from 'lucide-react';
-import { apiRequest, apiUrl } from '../lib/api';
+import { apiRequest } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import { EmptyState } from '../components/common/EmptyState';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
+import { exportReportCsvLocal, exportReportPdfLocal } from '../local/pdfGenerator';
 import type { ReportPreviewResponse, ReportTypeKey } from '../types';
 
 const REPORT_CATALOG: Array<{
@@ -86,6 +88,7 @@ function todayIso(): string {
 }
 
 export function ReportsPage() {
+  const { shopInfo } = useAuth();
   const [selectedType, setSelectedType] = useState<ReportTypeKey>('daily-sales');
   const [startDate, setStartDate] = useState(defaultMonthStart());
   const [endDate, setEndDate] = useState(todayIso());
@@ -120,13 +123,19 @@ export function ReportsPage() {
     void loadReport();
   }, [loadReport]);
 
-  function handleExport(format: 'csv' | 'pdf') {
-    const params = new URLSearchParams({ format });
-    if (selectedMeta.hasDateRange && startDate && endDate) {
-      params.set('startDate', startDate);
-      params.set('endDate', endDate);
+  async function handleExport(format: 'csv' | 'pdf') {
+    const current = report ?? (await apiRequest<ReportPreviewResponse>(
+      `/reports/${selectedType}${
+        selectedMeta.hasDateRange && startDate && endDate
+          ? `?startDate=${startDate}&endDate=${endDate}`
+          : ''
+      }`
+    ));
+    if (format === 'csv') {
+      exportReportCsvLocal(current);
+      return;
     }
-    window.open(apiUrl(`/reports/${selectedType}/export?${params.toString()}`), '_blank', 'noopener');
+    exportReportPdfLocal(current, shopInfo.shopName, shopInfo.shopAddress);
   }
 
   return (
@@ -135,14 +144,14 @@ export function ReportsPage() {
         <div>
           <h2 className="text-xl font-bold text-slate-900">Business Reports</h2>
           <p className="text-sm text-slate-500">
-            Generate, filter, and download PDF or CSV reports calculated from live PostgreSQL records
+            Generate, filter, and download PDF or CSV reports calculated from local device records
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => handleExport('pdf')}
+            onClick={() => void handleExport('pdf')}
             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
           >
             <FileText className="h-4 w-4" />
@@ -150,7 +159,7 @@ export function ReportsPage() {
           </button>
           <button
             type="button"
-            onClick={() => handleExport('csv')}
+            onClick={() => void handleExport('csv')}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <FileSpreadsheet className="h-4 w-4" />

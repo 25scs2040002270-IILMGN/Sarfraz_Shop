@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   BarChart3,
+  Download,
   FileSpreadsheet,
   History,
   LayoutDashboard,
@@ -9,10 +11,12 @@ import {
   Receipt,
   Settings,
   ShoppingBag,
+  Usb,
   Wrench,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { exportBackupForPenDrive, getBackupStatus } from '../../local/backup';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -32,6 +36,28 @@ const navItems = [
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const { shopInfo, logout } = useAuth();
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    const refresh = () => {
+      getBackupStatus()
+        .then((s) => setLastBackupAt(s.lastBackupAt))
+        .catch(() => {});
+    };
+    refresh();
+    window.addEventListener('sarfraz-backup-updated', refresh);
+    return () => window.removeEventListener('sarfraz-backup-updated', refresh);
+  }, []);
+
+  async function handleQuickExport() {
+    setExporting(true);
+    try {
+      await exportBackupForPenDrive();
+    } finally {
+      setExporting(false);
+    }
+  }
 
   return (
     <>
@@ -105,8 +131,29 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           })}
         </nav>
 
-        <div className="border-t border-slate-800 p-3 space-y-3">
-          <div className="rounded-lg bg-slate-800/80 px-3 py-2.5">
+        <div className="border-t border-slate-800 p-3 space-y-2.5">
+          <div className="rounded-lg bg-slate-800/80 px-3 py-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
+                <Usb className="h-3.5 w-3.5" />
+                Pen Drive Backup
+              </span>
+              <span className="text-[10px] text-slate-400">
+                {lastBackupAt ? new Date(lastBackupAt).toLocaleDateString('en-IN') : 'Not yet'}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={() => void handleQuickExport()}
+              className="flex w-full items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-60 transition-colors"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {exporting ? 'Saving...' : 'Export Backup'}
+            </button>
+          </div>
+
+          <div className="rounded-lg bg-slate-800/80 px-3 py-2">
             <p className="text-[11px] font-medium text-slate-400">GST Status</p>
             <p className="mt-0.5 text-xs font-semibold text-amber-400">
               {shopInfo.isGstRegistered ? 'GST Registered' : 'Unregistered (Non-GST)'}

@@ -4,15 +4,18 @@ import {
   AlertTriangle,
   Calendar,
   Database,
+  Download,
   FileText,
   IndianRupee,
   Package,
   RefreshCw,
   Trash2,
   TrendingUp,
+  Usb,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { formatINR, formatNumber } from '../lib/format';
+import { exportBackupForPenDrive, getBackupStatus } from '../local/backup';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { StatCard } from '../components/common/StatCard';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
@@ -48,6 +51,37 @@ export function DashboardPage() {
   } | null>(null);
   const [demoBusy, setDemoBusy] = useState(false);
   const [confirmClearDemo, setConfirmClearDemo] = useState(false);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncBackup = () => {
+      getBackupStatus()
+        .then((s) => setLastBackupAt(s.lastBackupAt))
+        .catch(() => {});
+    };
+    syncBackup();
+    window.addEventListener('sarfraz-backup-updated', syncBackup);
+    return () => window.removeEventListener('sarfraz-backup-updated', syncBackup);
+  }, []);
+
+  async function handleQuickPenDriveBackup() {
+    setBackupBusy(true);
+    setBackupMsg(null);
+    try {
+      const res = await exportBackupForPenDrive();
+      if (res.status === 'saved') {
+        setBackupMsg(
+          res.usedPicker
+            ? `Saved "${res.filename}" to your selected drive.`
+            : `Downloaded "${res.filename}" — copy it to your pen drive.`
+        );
+      }
+    } finally {
+      setBackupBusy(false);
+    }
+  }
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -120,7 +154,7 @@ export function DashboardPage() {
         <div>
           <h2 className="text-xl font-bold text-slate-900">Shop Dashboard</h2>
           <p className="text-sm text-slate-500">
-            Live overview calculated from PostgreSQL business records
+            Live overview calculated from local device storage (zero cloud/online data)
           </p>
         </div>
 
@@ -179,6 +213,51 @@ export function DashboardPage() {
           {error}
         </div>
       )}
+
+      {/* Daily Pen Drive Backup Quick Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-950">
+        <div className="flex items-start sm:items-center gap-2.5">
+          <Usb className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5 sm:mt-0" />
+          <div>
+            <span className="font-bold">Local Device Only · Daily Pen Drive Backup:</span>{' '}
+            {backupMsg ? (
+              <span className="font-medium text-emerald-800">{backupMsg}</span>
+            ) : lastBackupAt ? (
+              <span>
+                Last exported on{' '}
+                <strong>
+                  {new Date(lastBackupAt).toLocaleString('en-IN', {
+                    day: '2-digit',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </strong>
+                .
+              </span>
+            ) : (
+              <span>No backup exported yet today. Save a daily copy to your pen drive.</span>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={backupBusy}
+            onClick={() => void handleQuickPenDriveBackup()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {backupBusy ? 'Saving...' : 'Export to Pen Drive'}
+          </button>
+          <Link
+            to="/settings"
+            className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+          >
+            Import / Manage
+          </Link>
+        </div>
+      </div>
 
       {loading && !data ? (
         <LoadingSpinner label="Loading shop analytics..." />

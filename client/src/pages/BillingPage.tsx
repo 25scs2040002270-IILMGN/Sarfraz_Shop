@@ -11,8 +11,9 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { apiRequest, apiUrl, ApiError } from '../lib/api';
+import { apiRequest, ApiError } from '../lib/api';
 import { formatDisplayDate, formatINR } from '../lib/format';
+import { downloadInvoicePdf } from '../local/pdfGenerator';
 import { CustomDropdownSelect } from '../components/common/CustomDropdownSelect';
 import { EmptyState } from '../components/common/EmptyState';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
@@ -1136,9 +1137,11 @@ export function BillingPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
-                            window.open(apiUrl(`/invoices/${rec.id}/pdf`), '_blank', 'noopener')
-                          }
+                          onClick={() => {
+                            apiRequest<{ invoice: FullInvoiceRecord }>(`/invoices/${rec.id}`)
+                              .then((res) => downloadInvoicePdf(res.invoice))
+                              .catch(() => {});
+                          }}
                           className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100"
                           title="Download Receipt PDF"
                         >
@@ -1263,9 +1266,11 @@ export function BillingPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
-                            window.open(apiUrl(`/invoices/${inv.id}/pdf`), '_blank', 'noopener')
-                          }
+                          onClick={() => {
+                            apiRequest<{ invoice: FullInvoiceRecord }>(`/invoices/${inv.id}`)
+                              .then((res) => downloadInvoicePdf(res.invoice))
+                              .catch(() => {});
+                          }}
                           className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                           title="Download PDF"
                         >

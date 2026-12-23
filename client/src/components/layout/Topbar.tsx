@@ -1,4 +1,4 @@
-import { MapPin, Menu, ShieldCheck } from 'lucide-react';
+import { HardDrive, MapPin, Menu, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 interface TopbarProps {
@@ -31,7 +31,15 @@ export function Topbar({ onMenuClick }: TopbarProps) {
         </div>
       </div>
 
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <span
+          className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 border border-emerald-200"
+          title="All business data stays locally on this device — zero cloud database storage"
+        >
+          <HardDrive className="h-3 w-3 shrink-0" />
+          Local Device
+        </span>
+
         <span
           className={`hidden md:inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${
             shopInfo.isGstRegistered

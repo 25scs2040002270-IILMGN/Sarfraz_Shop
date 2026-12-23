@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { apiRequest, ApiError } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import { PenDriveBackupCard } from '../components/backup/PenDriveBackupCard';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import type {
@@ -383,9 +384,11 @@ export function SettingsPage() {
       <div>
         <h2 className="text-xl font-bold text-slate-900">Shop Settings &amp; Configuration</h2>
         <p className="text-sm text-slate-500">
-          Manage shop details, GST status, invoice configuration, low-stock threshold, and custom dropdowns
+          Manage local device pen-drive backups, shop details, GST status, invoice configuration, low-stock threshold, and custom dropdowns
         </p>
       </div>
+
+      <PenDriveBackupCard onDataRestored={loadSettingsData} />
 
       {statusMessage && (
         <div

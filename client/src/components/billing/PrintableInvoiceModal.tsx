@@ -9,8 +9,9 @@ import {
   Share2,
   X,
 } from 'lucide-react';
-import { apiRequest, apiUrl, ApiError } from '../../lib/api';
+import { apiRequest, ApiError } from '../../lib/api';
 import { formatDisplayDate, formatINR, formatNumber } from '../../lib/format';
+import { downloadInvoicePdf, generateInvoicePdfBlob } from '../../local/pdfGenerator';
 import type { FullInvoiceRecord } from '../../types';
 
 interface PrintableInvoiceModalProps {
@@ -46,21 +47,8 @@ export function PrintableInvoiceModal({
 
   const isReceipt = invoice.recordType === 'receipt';
 
-  const sharePath = apiUrl(`/public/invoices/${invoice.shareToken}/pdf`);
-  const sharePdfUrl = sharePath.startsWith('http')
-    ? sharePath
-    : `${window.location.origin}${sharePath}`;
-
-  function handleDownloadPdf() {
-    window.open(apiUrl(`/invoices/${invoice.id}/pdf`), '_blank', 'noopener');
-  }
-
-  function handlePrint() {
-    window.print();
-  }
-
-  async function handleShareWhatsApp() {
-    const lines = [
+  function buildTextSummary(): string {
+    return [
       `*${invoice.shop.shopName}*`,
       invoice.shop.shopAddress,
       '',
@@ -79,11 +67,43 @@ export function PrintableInvoiceModal({
       '',
       isReceipt
         ? `Please show this receipt (${invoice.invoiceNumber}) on delivery date to collect your vehicle/tyre & final bill.`
-        : '',
-      `View / Download PDF: ${sharePdfUrl}`,
-    ].filter(Boolean);
+        : 'Thank you for your business!',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
 
-    const text = lines.join('\n');
+  async function handleDownloadPdf() {
+    await downloadInvoicePdf(invoice);
+  }
+
+  function handlePrint() {
+    window.print();
+  }
+
+  async function handleShareWhatsApp() {
+    const text = buildTextSummary();
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        const { blob, filename } = await generateInvoicePdfBlob(invoice);
+        const file = new File([blob], filename, { type: 'application/pdf' });
+        const navWithCanShare = navigator as Navigator & {
+          canShare?: (data: ShareData) => boolean;
+        };
+        if (!navWithCanShare.canShare || navWithCanShare.canShare({ files: [file] })) {
+          await navigator.share({
+            title: `${isReceipt ? 'Service Receipt' : 'Invoice'} ${invoice.invoiceNumber}`,
+            text,
+            files: [file],
+          });
+          return;
+        }
+      } catch {
+        // Fall back to WhatsApp text URL if native file share is cancelled or unsupported
+      }
+    }
+
     const cleanPhone = invoice.customerPhone.replace(/\D/g, '');
     const waPhone =
       cleanPhone.length === 10
@@ -96,28 +116,16 @@ export function PrintableInvoiceModal({
       ? `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`
       : `https://wa.me/?text=${encodeURIComponent(text)}`;
 
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: `Invoice ${invoice.invoiceNumber}`,
-          text,
-          url: sharePdfUrl,
-        });
-        return;
-      } catch {
-        // Fallback to opening WhatsApp link
-      }
-    }
-
     window.open(waUrl, '_blank', 'noopener,noreferrer');
   }
 
-  async function handleCopyPdfLink() {
+  async function handleCopySummary() {
+    const summary = buildTextSummary();
     try {
-      await navigator.clipboard.writeText(sharePdfUrl);
-      setNotice('Shareable PDF link copied to clipboard.');
+      await navigator.clipboard.writeText(summary);
+      setNotice('Summary copied to clipboard.');
     } catch {
-      setNotice(`Shareable PDF Link: ${sharePdfUrl}`);
+      setNotice('Could not access clipboard on this browser.');
     }
   }
 
@@ -196,7 +204,7 @@ export function PrintableInvoiceModal({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={handleDownloadPdf}
+              onClick={() => void handleDownloadPdf()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
             >
               <Download className="h-3.5 w-3.5" />
@@ -220,12 +228,12 @@ export function PrintableInvoiceModal({
             </button>
             <button
               type="button"
-              onClick={() => void handleCopyPdfLink()}
+              onClick={() => void handleCopySummary()}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              title="Copy shareable PDF link"
+              title="Copy formatted bill/receipt text"
             >
               <Copy className="h-3.5 w-3.5" />
-              PDF Link
+              Copy Text
             </button>
             {isReceipt && (
               <button

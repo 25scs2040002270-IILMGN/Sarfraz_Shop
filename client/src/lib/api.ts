@@ -1,9 +1,10 @@
-const rawBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || '';
-export const API_ORIGIN = rawBase.replace(/\/+$/, '');
+import { LocalHttpError, handleLocalApiRequest } from '../local/localApi';
+
+export const API_ORIGIN = '';
 
 export function apiUrl(path: string): string {
   const normalized = path.startsWith('/') ? path : `/${path}`;
-  return `${API_ORIGIN}/api${normalized}`;
+  return normalized;
 }
 
 export class ApiError extends Error {
@@ -25,25 +26,15 @@ export async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const headers = new Headers(options.headers);
-  if (options.body && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  const response = await fetch(apiUrl(path), {
-    ...options,
-    headers,
-    credentials: 'include',
-  });
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
+  try {
+    return await handleLocalApiRequest<T>(path, options);
+  } catch (err) {
+    if (err instanceof LocalHttpError) {
+      throw new ApiError(err.status, err.message, err.details);
+    }
     throw new ApiError(
-      response.status,
-      data?.error || 'Request failed. Please try again.',
-      data?.details
+      500,
+      err instanceof Error ? err.message : 'Local operation failed. Please try again.'
     );
   }
-
-  return data as T;
 }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, Edit3, Eye, History, Search } from 'lucide-react';
-import { apiRequest, apiUrl } from '../lib/api';
+import { apiRequest } from '../lib/api';
 import { formatDisplayDate, formatINR } from '../lib/format';
+import { downloadInvoicePdf } from '../local/pdfGenerator';
 import { EmptyState } from '../components/common/EmptyState';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { PrintableInvoiceModal } from '../components/billing/PrintableInvoiceModal';
@@ -250,9 +251,11 @@ export function SalesHistoryPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
-                            window.open(apiUrl(`/invoices/${inv.id}/pdf`), '_blank', 'noopener')
-                          }
+                          onClick={() => {
+                            apiRequest<{ invoice: FullInvoiceRecord }>(`/invoices/${inv.id}`)
+                              .then((res) => downloadInvoicePdf(res.invoice))
+                              .catch(() => {});
+                          }}
                           className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100"
                           title="Download PDF"
                         >

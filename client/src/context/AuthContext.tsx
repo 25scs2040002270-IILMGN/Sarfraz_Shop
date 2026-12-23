@@ -9,6 +9,7 @@ interface AuthContextValue {
   login: (identifier: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshShopInfo: () => Promise<void>;
+  refreshAuth: () => Promise<void>;
 }
 
 const defaultShopInfo: PublicShopInfo = {
@@ -33,6 +34,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Fallback to default shop branding
     }
   }, []);
+
+  const refreshAuth = useCallback(async () => {
+    await refreshShopInfo();
+    try {
+      const res = await apiRequest<{ user: OwnerUser }>('/auth/me');
+      setUser(res.user);
+    } catch {
+      setUser(null);
+    }
+  }, [refreshShopInfo]);
 
   useEffect(() => {
     let active = true;
@@ -79,6 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         logout,
         refreshShopInfo,
+        refreshAuth,
       }}
     >
       {children}

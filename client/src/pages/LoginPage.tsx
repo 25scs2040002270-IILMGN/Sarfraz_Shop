@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, MapPin, User, Wrench } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../lib/api';
+import { CompactBackupRestoreButton } from '../components/backup/PenDriveBackupCard';
 
 export function LoginPage() {
   const { user, shopInfo, login, isLoading } = useAuth();
@@ -127,10 +128,17 @@ export function LoginPage() {
               {submitting ? 'Signing in...' : 'Sign In to Dashboard'}
             </button>
           </form>
+
+          <div className="mt-5 border-t border-slate-100 pt-4 space-y-2">
+            <p className="text-center text-[11px] text-slate-500">
+              New phone or laptop? Import your saved backup file directly:
+            </p>
+            <CompactBackupRestoreButton />
+          </div>
         </div>
 
         <p className="mt-4 text-center text-xs text-slate-500">
-          Single-Owner Shop Management System · Stage 1 Foundation
+          Local Device Storage · Zero Cloud Data · Pen Drive Backup Ready
         </p>
       </div>
     </div>
