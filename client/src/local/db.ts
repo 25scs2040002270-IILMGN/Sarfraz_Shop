@@ -314,7 +314,7 @@ async function idbPut<T>(key: string, value: T): Promise<void> {
 
 export async function createDefaultSnapshot(): Promise<LocalDatabaseSnapshot> {
   const now = new Date().toISOString();
-  const defaultPasswordHash = await hashPassword('ChangeMe@123');
+  const defaultPasswordHash = await hashPassword('Sarfraz@123');
 
   const mkSimple = (id: number, name: string, description = ''): LocalSimpleDropdownRecord => ({
     id,
@@ -367,7 +367,7 @@ export async function createDefaultSnapshot(): Promise<LocalDatabaseSnapshot> {
         id: 1,
         fullName: 'Sarfraz Ansari',
         username: 'owner',
-        email: 'owner@sarfraztyres.local',
+        email: 'sarfraztyres@gmail.com',
         passwordHash: defaultPasswordHash,
         role: 'owner',
         isActive: true,
