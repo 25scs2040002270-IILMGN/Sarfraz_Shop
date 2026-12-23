@@ -97,8 +97,8 @@ export function buildInvoicePdfBuffer(data: PdfInvoiceData): Promise<Buffer> {
       if (match) {
         try {
           const imgBuffer = Buffer.from(match[2], 'base64');
-          doc.image(imgBuffer, leftX, y, { fit: [52, 52] });
-          textStartX = leftX + 64;
+          doc.image(imgBuffer, leftX, y, { fit: [92, 54], valign: 'center' });
+          textStartX = leftX + 102;
         } catch {
           // Skip unreadable image format gracefully
         }
@@ -106,7 +106,7 @@ export function buildInvoicePdfBuffer(data: PdfInvoiceData): Promise<Buffer> {
     }
 
     doc.font('Helvetica-Bold').fontSize(15).fillColor('#0f172a');
-    doc.text(data.shop.shopName, textStartX, y, { width: 290 });
+    doc.text(data.shop.shopName, textStartX, y, { width: data.shop.logoDataUrl ? 250 : 290 });
     let shopInfoY = doc.y + 2;
 
     doc.font('Helvetica').fontSize(9).fillColor('#475569');

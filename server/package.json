@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc && node -e \"require('fs').cpSync('src/db/migrations', 'dist/db/migrations', { recursive: true })\"",
+    "build": "tsc && node -e \"const fs=require('fs'); fs.cpSync('src/db/migrations', 'dist/db/migrations', { recursive: true }); if (fs.existsSync('src/assets')) fs.cpSync('src/assets', 'dist/assets', { recursive: true });\"",
     "start": "node dist/index.js",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",

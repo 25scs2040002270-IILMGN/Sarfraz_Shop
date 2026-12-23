@@ -42,7 +42,7 @@ export function LoginPage() {
               <img
                 src={shopInfo.logoDataUrl}
                 alt={shopInfo.shopName}
-                className="h-14 w-14 rounded-xl object-cover border border-slate-200 mb-3"
+                className="h-24 w-auto max-w-[260px] rounded-xl object-contain bg-white p-1.5 border border-slate-200 mb-3"
               />
             ) : (
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-amber-400 mb-3">

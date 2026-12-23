@@ -491,7 +491,7 @@ export function SettingsPage() {
                   <img
                     src={settings.logoDataUrl}
                     alt="Shop logo preview"
-                    className="h-12 w-12 rounded-lg border border-slate-200 object-cover bg-white"
+                    className="h-14 w-auto max-w-[150px] rounded-lg border border-slate-200 object-contain bg-white p-1"
                   />
                 ) : (
                   <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 text-[11px] text-slate-400">

@@ -466,7 +466,7 @@ export function PrintableInvoiceModal({
                 <img
                   src={invoice.shop.logoDataUrl}
                   alt={invoice.shop.shopName}
-                  className="h-14 w-14 rounded-lg object-cover border border-slate-200 shrink-0"
+                  className="h-16 w-auto max-w-[160px] rounded-lg object-contain bg-white p-0.5 border border-slate-200 shrink-0"
                 />
               )}
               <div>

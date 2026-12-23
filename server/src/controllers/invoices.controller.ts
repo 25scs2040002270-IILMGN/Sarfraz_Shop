@@ -5,6 +5,7 @@ import { pool, query } from '../db/pool.js';
 import type { AuthenticatedRequest } from '../middleware/auth.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { buildInvoicePdfBuffer, type PdfInvoiceData } from '../utils/invoicePdf.js';
+import { resolveShopLogoDataUrl } from '../utils/defaultLogo.js';
 
 const nullablePositiveInt = z
   .union([z.coerce.number().int().positive(), z.literal(''), z.null(), z.undefined()])
@@ -274,13 +275,14 @@ async function fetchCompleteInvoice(invoiceIdOrToken: number | string, byShareTo
       alternate_phone: string;
       email: string;
       logo_data_url: string | null;
+      logo_removed: boolean;
       is_gst_registered: boolean;
       gstin: string;
       invoice_title: string;
       invoice_terms: string;
       invoice_footer_note: string;
     }>(
-      `SELECT shop_name, shop_address, phone, alternate_phone, email, logo_data_url,
+      `SELECT shop_name, shop_address, phone, alternate_phone, email, logo_data_url, logo_removed,
               is_gst_registered, gstin, invoice_title, invoice_terms, invoice_footer_note
        FROM shop_settings LIMIT 1`
     ),
@@ -323,7 +325,7 @@ async function fetchCompleteInvoice(invoiceIdOrToken: number | string, byShareTo
       phone: shopRow?.phone ?? '',
       alternatePhone: shopRow?.alternate_phone ?? '',
       email: shopRow?.email ?? '',
-      logoDataUrl: shopRow?.logo_data_url ?? null,
+      logoDataUrl: resolveShopLogoDataUrl(shopRow),
       isGstRegistered: shopRow?.is_gst_registered ?? false,
       gstin: shopRow?.gstin ?? '',
       invoiceTitle: shopRow?.invoice_title ?? 'CASH MEMO / BILL',

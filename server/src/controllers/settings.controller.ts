@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query } from '../db/pool.js';
 import type { AuthenticatedRequest } from '../middleware/auth.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { getDefaultShopLogoDataUrl, resolveShopLogoDataUrl } from '../utils/defaultLogo.js';
 
 interface ShopSettingsRow {
   id: number;
@@ -12,6 +13,7 @@ interface ShopSettingsRow {
   alternate_phone: string;
   email: string;
   logo_data_url: string | null;
+  logo_removed: boolean;
   is_gst_registered: boolean;
   gstin: string;
   default_gst_rate: string;
@@ -34,7 +36,7 @@ function serializeSettings(row: ShopSettingsRow) {
     phone: row.phone,
     alternatePhone: row.alternate_phone,
     email: row.email,
-    logoDataUrl: row.logo_data_url,
+    logoDataUrl: resolveShopLogoDataUrl(row),
     isGstRegistered: row.is_gst_registered,
     gstin: row.gstin,
     defaultGstRate: Number(row.default_gst_rate),
@@ -92,15 +94,18 @@ export async function getPublicShopInfo(
 ): Promise<void> {
   try {
     const result = await query<
-      Pick<ShopSettingsRow, 'shop_name' | 'shop_address' | 'logo_data_url' | 'is_gst_registered'>
+      Pick<
+        ShopSettingsRow,
+        'shop_name' | 'shop_address' | 'logo_data_url' | 'logo_removed' | 'is_gst_registered'
+      >
     >(
-      'SELECT shop_name, shop_address, logo_data_url, is_gst_registered FROM shop_settings LIMIT 1'
+      'SELECT shop_name, shop_address, logo_data_url, logo_removed, is_gst_registered FROM shop_settings LIMIT 1'
     );
     const row = result.rows[0];
     res.json({
       shopName: row?.shop_name ?? 'SARFRAZ Tyres Resole and Repair Shop',
       shopAddress: row?.shop_address ?? 'Sir Sayyad Colony, Ramgarh, Jharkhand, India.',
-      logoDataUrl: row?.logo_data_url ?? null,
+      logoDataUrl: resolveShopLogoDataUrl(row),
       isGstRegistered: row?.is_gst_registered ?? false,
     });
   } catch (err) {
@@ -149,6 +154,12 @@ export async function updateSettings(
       throw new AppError(404, 'Shop settings record not found.');
     }
 
+    const defaultLogo = getDefaultShopLogoDataUrl();
+    const rawLogo = input.logoDataUrl === undefined ? null : input.logoDataUrl || null;
+    const isUsingBuiltInDefault = Boolean(rawLogo && defaultLogo && rawLogo === defaultLogo);
+    const storedLogoDataUrl = isUsingBuiltInDefault ? null : rawLogo;
+    const logoRemoved = rawLogo === null;
+
     const updated = await query<ShopSettingsRow>(
       `UPDATE shop_settings
        SET shop_name = $1,
@@ -157,18 +168,19 @@ export async function updateSettings(
            alternate_phone = $4,
            email = $5,
            logo_data_url = $6,
-           is_gst_registered = $7,
-           gstin = $8,
-           default_gst_rate = $9,
-           gst_pricing_mode = $10,
-           invoice_prefix = $11,
-           next_invoice_number = $12,
-           invoice_title = $13,
-           invoice_terms = $14,
-           invoice_footer_note = $15,
-           default_low_stock_threshold = $16,
+           logo_removed = $7,
+           is_gst_registered = $8,
+           gstin = $9,
+           default_gst_rate = $10,
+           gst_pricing_mode = $11,
+           invoice_prefix = $12,
+           next_invoice_number = $13,
+           invoice_title = $14,
+           invoice_terms = $15,
+           invoice_footer_note = $16,
+           default_low_stock_threshold = $17,
            updated_at = NOW()
-       WHERE id = $17
+       WHERE id = $18
        RETURNING *`,
       [
         input.shopName,
@@ -176,7 +188,8 @@ export async function updateSettings(
         input.phone,
         input.alternatePhone,
         input.email,
-        input.logoDataUrl === undefined ? null : input.logoDataUrl || null,
+        storedLogoDataUrl,
+        logoRemoved,
         input.isGstRegistered,
         input.gstin.toUpperCase(),
         effectiveGstRate,

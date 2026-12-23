@@ -49,12 +49,12 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         }`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-4">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             {shopInfo.logoDataUrl ? (
               <img
                 src={shopInfo.logoDataUrl}
                 alt={shopInfo.shopName}
-                className="h-9 w-9 rounded-lg object-cover bg-white p-0.5 shrink-0"
+                className="h-10 w-auto max-w-[100px] rounded-lg object-contain bg-white px-1 py-0.5 shrink-0"
               />
             ) : (
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-slate-950">

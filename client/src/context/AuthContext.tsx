@@ -14,7 +14,7 @@ interface AuthContextValue {
 const defaultShopInfo: PublicShopInfo = {
   shopName: 'SARFRAZ Tyres Resole and Repair Shop',
   shopAddress: 'Sir Sayyad Colony, Ramgarh, Jharkhand, India.',
-  logoDataUrl: null,
+  logoDataUrl: '/shop-logo.png',
   isGstRegistered: false,
 };
 
