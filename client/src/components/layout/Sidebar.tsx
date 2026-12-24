@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { exportBackupForPenDrive, getBackupStatus } from '../../local/backup';
+import { InstallAppButton } from '../pwa/InstallAppButton';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -132,6 +133,8 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         </nav>
 
         <div className="border-t border-slate-800 p-3 space-y-2.5">
+          <InstallAppButton variant="sidebar" />
+
           <div className="rounded-lg bg-slate-800/80 px-3 py-2.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">

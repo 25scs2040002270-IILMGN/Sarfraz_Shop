@@ -105,6 +105,14 @@ sarfraz tyres/
 
 ---
 
+## Install as a Mobile / Desktop App (Offline PWA)
+
+1. Open the deployed site in Chrome (Android / Desktop) or Safari (iPhone).
+2. Tap **Install Phone App** / **Add App Icon to Phone Home Screen** on the Login page or Sidebar (or use Chrome's **Install app** menu).
+3. The app installs with your custom **SARFRAZ Tyres** icon, launches full-screen, works offline using IndexedDB, and automatically pulls new updates whenever you push changes to GitHub / Vercel.
+
+---
+
 ## Static Hosting on Vercel (No Backend / No Database Required)
 
 1. Push this repository to GitHub.

@@ -4,6 +4,7 @@ import { Eye, EyeOff, Lock, MapPin, User, Wrench } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../lib/api';
 import { CompactBackupRestoreButton } from '../components/backup/PenDriveBackupCard';
+import { InstallAppButton } from '../components/pwa/InstallAppButton';
 
 export function LoginPage() {
   const { user, shopInfo, login, isLoading } = useAuth();
@@ -134,6 +135,7 @@ export function LoginPage() {
               New phone or laptop? Import your saved backup file directly:
             </p>
             <CompactBackupRestoreButton />
+            <InstallAppButton variant="card" />
           </div>
         </div>
 
